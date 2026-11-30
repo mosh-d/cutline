@@ -1,9 +1,27 @@
 [
-  { "id": "none", "label": "None", "mode": "none", "fade": false, "dx": 0, "dy": 0 },
-  { "id": "fadeIn", "label": "Fade in", "mode": "in", "fade": true, "dx": 0, "dy": 0 },
-  { "id": "fadeOut", "label": "Fade out", "mode": "out", "fade": true, "dx": 0, "dy": 0 },
-  { "id": "slideUp", "label": "Slide up", "mode": "in", "fade": true, "dx": 0, "dy": 0.1 },
-  { "id": "slideDown", "label": "Slide down", "mode": "in", "fade": true, "dx": 0, "dy": -0.1 },
-  { "id": "slideLeft", "label": "Slide left", "mode": "in", "fade": true, "dx": 0.12, "dy": 0 },
-  { "id": "slideRight", "label": "Slide right", "mode": "in", "fade": true, "dx": -0.12, "dy": 0 }
+  { "id": "none", "label": "None", "kind": "none", "mode": "none", "fade": false, "dx": 0, "dy": 0 },
+
+  { "id": "fadeIn", "label": "Fade in", "kind": "slide", "mode": "in", "fade": true, "dx": 0, "dy": 0 },
+  { "id": "fadeOut", "label": "Fade out", "kind": "slide", "mode": "out", "fade": true, "dx": 0, "dy": 0 },
+
+  { "id": "slideUp", "label": "Slide up", "kind": "slide", "mode": "in", "fade": true, "dx": 0, "dy": 0.1 },
+  { "id": "slideDown", "label": "Slide down", "kind": "slide", "mode": "in", "fade": true, "dx": 0, "dy": -0.1 },
+  { "id": "slideLeft", "label": "Slide left", "kind": "slide", "mode": "in", "fade": true, "dx": 0.12, "dy": 0 },
+  { "id": "slideRight", "label": "Slide right", "kind": "slide", "mode": "in", "fade": true, "dx": -0.12, "dy": 0 },
+
+  { "id": "flyUp", "label": "Fly in from below", "kind": "slide", "mode": "in", "fade": true, "dx": 0, "dy": 0.85 },
+  { "id": "flyDown", "label": "Fly in from above", "kind": "slide", "mode": "in", "fade": true, "dx": 0, "dy": -0.85 },
+  { "id": "flyLeft", "label": "Fly in from the left", "kind": "slide", "mode": "in", "fade": true, "dx": 0.9, "dy": 0 },
+  { "id": "flyRight", "label": "Fly in from the right", "kind": "slide", "mode": "in", "fade": true, "dx": -0.9, "dy": 0 },
+
+  { "id": "slideUpOut", "label": "Slide up out", "kind": "slide", "mode": "out", "fade": true, "dx": 0, "dy": -0.1 },
+  { "id": "slideDownOut", "label": "Slide down out", "kind": "slide", "mode": "out", "fade": true, "dx": 0, "dy": 0.1 },
+  { "id": "slideLeftOut", "label": "Slide left out", "kind": "slide", "mode": "out", "fade": true, "dx": -0.12, "dy": 0 },
+  { "id": "slideRightOut", "label": "Slide right out", "kind": "slide", "mode": "out", "fade": true, "dx": 0.12, "dy": 0 },
+
+  { "id": "typewriter", "label": "Typewriter", "kind": "type", "mode": "in", "fade": false, "dx": 0, "dy": 0, "maxSteps": 160 },
+  { "id": "bounceIn", "label": "Bounce in", "kind": "bounce", "mode": "in", "fade": true, "amplitude": 0.05, "cycles": 3 },
+  { "id": "dropIn", "label": "Drop in", "kind": "bounce", "mode": "in", "fade": true, "amplitude": 0.18, "cycles": 1 },
+  { "id": "pulse", "label": "Pulse (opacity)", "kind": "pulse", "mode": "loop", "fade": false, "floor": 0.55, "period": 1.2 },
+  { "id": "wave", "label": "Wave", "kind": "wave", "mode": "loop", "fade": false, "amplitude": 0.014, "period": 1.6 }
 ]

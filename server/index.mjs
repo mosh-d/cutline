@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { execFile, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildExport, encoderArgs, computeLayout } from './ffmpeg.mjs';
+import { transcribeClip, whisperInfo } from './captions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MEDIA_DIR = path.join(ROOT, 'media');
@@ -258,6 +259,60 @@ function restoreJobs() {
 
 restoreJobs();
 
+async function handleCaptions(req, res) {
+  let body;
+  try {
+    body = JSON.parse(await readBody(req));
+  } catch {
+    return json(res, 400, { error: 'Invalid request body' });
+  }
+  const requested = Array.isArray(body?.clips) ? body.clips : [];
+  if (!requested.length) return json(res, 400, { error: 'Add a clip before captioning.' });
+
+  const info = whisperInfo();
+  if (!info.available) return json(res, 503, { error: info.hint });
+
+  const clips = requested
+    .map((clip) => {
+      const media = mediaIndex.find((item) => item.id === clip.mediaId);
+      if (!media || !media.hasAudio) return null;
+      if (!fs.existsSync(path.join(ROOT, media.file))) return null;
+      return {
+        ...clip,
+        file: path.join(ROOT, media.file),
+        trimStart: Math.max(0, Number(clip.trimStart) || 0),
+        trimEnd: Math.max(0.2, Number(clip.trimEnd) || 0),
+        speed: Math.max(0.25, Number(clip.speed) || 1),
+        start: Math.max(0, Number(clip.start) || 0),
+        mediaName: media.name || media.file,
+      };
+    })
+    .filter(Boolean);
+  if (!clips.length) return json(res, 400, { error: 'No clip with audio in this timeline.' });
+
+  const workDir = path.join(TEMP_DIR, `captions-${crypto.randomUUID()}`);
+  fs.mkdirSync(workDir, { recursive: true });
+  try {
+    const segments = [];
+    for (let i = 0; i < clips.length; i++) {
+      const clip = clips[i];
+      const found = await transcribeClip(clip.file, clip.trimStart, clip.trimEnd, workDir, i, info);
+      for (const segment of found) {
+        // Whisper times are source seconds; map them onto the timeline (and speed).
+        segments.push({
+          start: clip.start + segment.start / clip.speed,
+          end: clip.start + segment.end / clip.speed,
+          text: segment.text,
+        });
+      }
+    }
+    segments.sort((a, b) => a.start - b.start);
+    return json(res, 200, { segments, engine: info.modelName });
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+}
+
 async function handleExport(req, res) {
   let body;
   try {
@@ -359,6 +414,21 @@ function route(req, res) {
     mediaIndex = mediaIndex.filter((m) => m.id !== id);
     saveIndex();
     return json(res, 200, { ok: true });
+  }
+  if (pathname === '/api/captions/status') {
+    const info = whisperInfo();
+    return json(res, 200, {
+      available: info.available,
+      engine: info.engine,
+      model: info.modelName,
+      hint: info.hint,
+    });
+  }
+  if (pathname === '/api/captions' && req.method === 'POST') {
+    handleCaptions(req, res).catch((err) =>
+      json(res, err.statusCode || 500, { error: err.message || 'Transcription failed' })
+    );
+    return;
   }
   if (pathname === '/api/export' && req.method === 'POST') {
     handleExport(req, res).catch((err) => json(res, 500, { error: err.message }));

@@ -88,6 +88,35 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-19 — Text motion is alpha/position/reveal; text size never animates
+
+**Decision.** The text animation catalog (fade, slides, fly-ins, typewriter, bounce, pulse, wave) is
+built only from opacity, x/y offset and character reveal. Clip animations are fades plus a `zoompan`
+zoom/pan pass. Both are evaluated by shared code (`textAnimation`/`clipAnimation`) and mirrored as
+drawtext/zoompan expressions in the export.
+**Why.** `drawtext`'s `fontsize` expression crashes this ffmpeg build (exit 139) for every form tried —
+linear, `if()`, `sin()`, parenthesised — so a text scale animation could only ever exist in the
+preview, which breaks BR-04/D-07. Typewriter is emitted as one drawtext per reveal step, capped at
+160 filters; the preview uses the same chunking and left-anchors the text so no string measurement is
+needed on the server side. "Pulse" is therefore an opacity pulse, and the label says so.
+**Revisit if** ffmpeg fixes expression font sizes or a baked-text-PNG overlay path is worth the
+added export complexity.
+
+## D-20 — Auto-captions use a local whisper.cpp install, not a cloud API
+
+**Decision.** Speech-to-text runs through `tools/whisper/bin/Release/whisper-cli.exe` with
+`ggml-base.en.bin`. The server extracts 16 kHz mono WAV per clip with ffmpeg, runs whisper.cpp, maps
+segment times onto the timeline (accounting for clip start and speed) and the UI creates one text
+layer per phrase. Binary and model are gitignored; `CUTLINE_WHISPER_BIN`/`CUTLINE_WHISPER_MODEL`
+override the paths, and `/api/captions/status` tells the UI whether they exist.
+**Why.** The project is local-first (D-01, D-11): uploading someone's footage to a speech API would
+break that. A model is unavoidable — nothing in the browser transcribes a file offline — and
+whisper.cpp is the smallest self-contained way to run one. `base.en` is 148 MB and English-only;
+bigger or multilingual models can be dropped in without code changes.
+**Cost, accepted.** Transcription is roughly real-time on CPU and only phrase-level (not word
+karaoke). It is user-triggered, and the button explains the setup when the model is missing.
+**Revisit if** word-level timings are needed (whisper.cpp supports token timings) or GPU is available.
+
 ## D-18 — Keyframes are linearly interpolated, and only for channels ffmpeg can render
 
 **Decision.** `Keyframe { time, x, y, scale, opacity }` is stored per clip and per text layer, with

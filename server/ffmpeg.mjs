@@ -10,6 +10,7 @@ const PRESETS = readJson('shared/presets.json');
 const TRANSITIONS = readJson('shared/transitions.json');
 const FONTS = readJson('shared/fonts.json');
 const TEXT_ANIMATIONS = readJson('shared/text-animations.json');
+const CLIP_ANIMATIONS = readJson('shared/clip-animations.json');
 
 export function clipDuration(c) {
   const src = Math.max(0.05, Number(c.trimEnd) - Number(c.trimStart));
@@ -167,19 +168,58 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
         `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`
       );
 
-      // Keyframed zoom/pan: only add this pass when the clip actually has keyframes.
-      // Pan is expressed in input pixels, which is half the zoomed overscan, matching
-      // the clamped offsets the canvas preview uses.
-      const zoomExpr = keyframeExpr(clip.keyframes, 'scale', 1, { timeVar: 'time' });
-      if (zoomExpr) {
-        const panX = keyframeExpr(clip.keyframes, 'x', 0, { timeVar: 'time' });
-        const panY = keyframeExpr(clip.keyframes, 'y', 0, { timeVar: 'time' });
+      // Clip animation: same catalog and maths as clipAnimation() in src/lib/model.ts.
+      const animation =
+        CLIP_ANIMATIONS.find((entry) => entry.id === (clip.animation || 'none')) || CLIP_ANIMATIONS[0];
+      const clipSpan = Math.max(0.05, clipDuration(clip));
+      const animDuration = Math.min(Math.max(0.05, Number(clip.animationDuration) || 0.6), clipSpan);
+      const ramp = `min(1,max(0,time/${animDuration.toFixed(3)}))`;
+      let animZoom = null;
+      let animPanX = null;
+      let animPanY = null;
+      if (animation.kind === 'zoom') {
+        const from = Number(animation.from ?? 1);
+        const to = Number(animation.to ?? 1);
+        animZoom = `${from.toFixed(4)}+(${(to - from).toFixed(4)})*(${ramp})`;
+        if (animation.dx) animPanX = `${Number(animation.dx).toFixed(4)}*(${ramp})`;
+        if (animation.dy) animPanY = `${Number(animation.dy).toFixed(4)}*(${ramp})`;
+      } else if (animation.kind === 'shake') {
+        const decay = `(1-${ramp})`;
+        const angle = `(${ramp}*2*PI*${Number(animation.cycles) || 4})`;
+        animZoom = Number(animation.zoom || 1.06).toFixed(4);
+        animPanX = `${Number(animation.amount || 0.01).toFixed(4)}*${decay}*sin(${angle})`;
+        animPanY = `${Number(animation.amount || 0.01).toFixed(4)}*${decay}*cos((${angle})*1.3)`;
+      } else if (animation.kind === 'sway') {
+        const period = Math.max(0.1, Number(animation.period) || 3);
+        animZoom = Number(animation.zoom || 1.1).toFixed(4);
+        animPanX = `${Number(animation.amount || 0.03).toFixed(4)}*sin((time/${period.toFixed(3)})*2*PI)`;
+      }
+
+      // Keyframe pan is expressed in input pixels, which is half the zoomed overscan,
+      // matching the clamped offsets the canvas preview uses.
+      const kfZoom = keyframeExpr(clip.keyframes, 'scale', 1, { timeVar: 'time' });
+      const kfX = keyframeExpr(clip.keyframes, 'x', 0, { timeVar: 'time' });
+      const kfY = keyframeExpr(clip.keyframes, 'y', 0, { timeVar: 'time' });
+      const zoomParts = [kfZoom, animZoom].filter(Boolean);
+      if (zoomParts.length) {
+        const panX = [kfX, animPanX].filter(Boolean).join('+') || '0';
+        const panY = [kfY, animPanY].filter(Boolean).join('+') || '0';
         chain.push(
-          `zoompan=z='max(1,min(4,${zoomExpr}))'` +
+          `zoompan=z='max(1,min(4,${zoomParts.join('*')}))'` +
             `:x='iw/2-(iw/zoom/2)-(${panX})*(iw/zoom)'` +
             `:y='ih/2-(ih/zoom/2)-(${panY})*(ih/zoom)'` +
             `:d=1:s=${width}x${height}:fps=${fps}`
         );
+      }
+
+      if (animation.kind === 'fade') {
+        const fades = [];
+        if (animation.in) fades.push(`fade=t=in:st=0:d=${animDuration.toFixed(3)}:alpha=1`);
+        if (animation.out) {
+          const outStart = Math.max(0, clipSpan - animDuration);
+          fades.push(`fade=t=out:st=${outStart.toFixed(3)}:d=${animDuration.toFixed(3)}:alpha=1`);
+        }
+        if (fades.length) chain.push('format=rgba', ...fades);
       }
 
       chain.push('setsar=1', 'settb=AVTB', 'format=yuv420p');
@@ -235,9 +275,12 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
     const opacity = Math.max(0, Math.min(1, Number(text.opacity ?? 1)));
     const font = fontFor(text.font || 'Segoe UI', !!text.bold, jobRel, jobDir);
     const color = `${text.color || '#ffffff'}@${opacity.toFixed(2)}`;
+    const anchorX = Number(text.x ?? 0.5);
+    const anchorY = Number(text.y ?? 0.5);
 
     // Same catalog and maths as textAnimation() in src/lib/model.ts.
     const anim = TEXT_ANIMATIONS.find((entry) => entry.id === (text.animation || 'none')) || TEXT_ANIMATIONS[0];
+    const kind = anim.kind || 'slide';
     const span = Math.max(0.05, end - start);
     const animDuration = Math.min(Math.max(0.05, Number(text.animationDuration) || 0.5), span);
     // in-animations ramp 0→1 from the start; out-animations ramp 1→0 towards the end.
@@ -245,41 +288,93 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
       anim.mode === 'out'
         ? `min(1,max(0,(${end.toFixed(3)}-t)/${animDuration.toFixed(3)}))`
         : `min(1,max(0,(t-${start.toFixed(3)})/${animDuration.toFixed(3)}))`;
+    const local = `(t-${start.toFixed(3)})`;
+
+    // Per-channel expressions, mirrored from textAnimation().
+    let dxExpr = null;
+    let dyExpr = null;
+    let loopAlpha = null;
+    if (kind === 'slide') {
+      if (anim.dx) dxExpr = `${Number(anim.dx).toFixed(4)}*(1-${progress})`;
+      if (anim.dy) dyExpr = `${Number(anim.dy).toFixed(4)}*(1-${progress})`;
+    } else if (kind === 'bounce') {
+      const amp = Number(anim.amplitude ?? 0.05).toFixed(4);
+      const cycles = Number(anim.cycles ?? 3);
+      dyExpr = `-${amp}*(1-${progress})*abs(cos((${progress})*PI*${cycles}))`;
+    } else if (kind === 'pulse') {
+      const floor = Math.max(0, Math.min(1, Number(anim.floor ?? 0.55)));
+      const period = Math.max(0.1, Number(anim.period) || 1.2);
+      loopAlpha = `${floor.toFixed(4)}+${(1 - floor).toFixed(4)}*(0.5+0.5*sin(${local}/${period.toFixed(3)}*2*PI))`;
+    } else if (kind === 'wave') {
+      const amp = Number(anim.amplitude ?? 0.014).toFixed(4);
+      const period = Math.max(0.1, Number(anim.period) || 1.6);
+      dyExpr = `${amp}*sin(${local}/${period.toFixed(3)}*2*PI)`;
+    }
 
     // Keyframe times are relative to the layer start; drawtext's t is stream time.
     const kfX = keyframeExpr(text.keyframes, 'x', 0, { offset: start });
     const kfY = keyframeExpr(text.keyframes, 'y', 0, { offset: start });
     const kfOpacity = keyframeExpr(text.keyframes, 'opacity', 1, { offset: start });
+    const fade = anim.mode !== 'none' && anim.fade;
 
-    rows.forEach((row, ri) => {
-      if (!row.trim()) return;
-      const textFile = `${jobRel}/text_${ti}_${ri}.txt`;
-      fs.writeFileSync(path.join(ROOT, textFile), row);
+    const drawRow = (ri, content, from, to, tag = '', left = false) => {
+      if (!content.trim()) return;
+      const textFile = `${jobRel}/text_${ti}_${ri}${tag ? `_${tag}` : ''}.txt`;
+      fs.writeFileSync(path.join(ROOT, textFile), content);
       const offsetY = (ri - (rows.length - 1) / 2) * lineHeight;
-      let xExpr = `w*${(Number(text.x ?? 0.5)).toFixed(4)}-text_w/2`;
-      let yExpr = `h*${(Number(text.y ?? 0.5)).toFixed(4)}-text_h/2+${offsetY.toFixed(2)}`;
+      let xExpr = left ? `w*${anchorX.toFixed(4)}` : `w*${anchorX.toFixed(4)}-text_w/2`;
+      let yExpr = `h*${anchorY.toFixed(4)}-text_h/2+${offsetY.toFixed(2)}`;
       if (kfX) xExpr += `+(${kfX})*w`;
       if (kfY) yExpr += `+(${kfY})*h`;
-      let alphaExpr = '';
-      const fade = anim.mode !== 'none' && anim.fade;
-      if (anim.mode !== 'none') {
-        if (anim.dx) xExpr += `+(${anim.dx.toFixed(4)}*w)*(1-${progress})`;
-        if (anim.dy) yExpr += `+(${anim.dy.toFixed(4)}*h)*(1-${progress})`;
-      }
-      if (fade && kfOpacity) alphaExpr = `:alpha='(${progress})*(${kfOpacity})'`;
-      else if (fade) alphaExpr = `:alpha='${progress}'`;
-      else if (kfOpacity) alphaExpr = `:alpha='${kfOpacity}'`;
+      if (dxExpr) xExpr += `+(${dxExpr})*w`;
+      if (dyExpr) yExpr += `+(${dyExpr})*h`;
+      const alphaParts = [];
+      if (fade) alphaParts.push(`(${progress})`);
+      if (loopAlpha) alphaParts.push(`(${loopAlpha})`);
+      if (kfOpacity) alphaParts.push(`(${kfOpacity})`);
+      const alphaExpr = alphaParts.length ? `:alpha='${alphaParts.join('*')}'` : '';
       let filter =
         `${font ? `fontfile=${font}:` : ''}textfile=${textFile}:fontsize=${fontSize}:fontcolor=${color}` +
         `:x='${xExpr}':y='${yExpr}'${alphaExpr}:shadowcolor=black@0.55:shadowx=3:shadowy=3`;
       if (text.box) {
         filter += `:box=1:boxcolor=${text.boxColor || '#000000'}@0.55:boxborderw=${Math.round(fontSize * 0.22)}`;
       }
-      filter += `:enable='between(t,${start.toFixed(3)},${end.toFixed(3)})'`;
-      const label = `tx${ti}_${ri}`;
+      filter += `:enable='between(t,${from.toFixed(3)},${to.toFixed(3)})'`;
+      const label = `tx${ti}_${ri}${tag ? `_${tag}` : ''}`;
       lines.push(`[${textOut}]drawtext=${filter}[${label}]`);
       textOut = label;
-    });
+    };
+
+    // Typewriter: one drawtext per reveal step, each showing a prefix of the rows.
+    // The preview reveals in the same chunks (typewriterVisible()).
+    if (kind === 'type') {
+      const total = rows.join('').length;
+      if (!total) return;
+      const maxSteps = Math.max(1, Math.round(Number(anim.maxSteps) || 160));
+      const step = Math.max(1, Math.ceil(total / maxSteps));
+      const rowStarts = [];
+      let cursor = 0;
+      rows.forEach((row) => {
+        rowStarts.push(cursor);
+        cursor += row.length;
+      });
+      const stops = [];
+      for (let n = step; n < total; n += step) stops.push(n);
+      stops.push(total);
+      let previous = 0;
+      stops.forEach((n, si) => {
+        const from = start + (animDuration * previous) / total;
+        const to = si === stops.length - 1 ? end : start + (animDuration * n) / total;
+        rows.forEach((row, ri) => {
+          const count = Math.max(0, Math.min(row.length, n - rowStarts[ri]));
+          if (count > 0) drawRow(ri, row.slice(0, count), from, to, `s${si}`, true);
+        });
+        previous = n;
+      });
+      return;
+    }
+
+    rows.forEach((row, ri) => drawRow(ri, row, start, end));
   });
 
   // Audio: clip audio + music track, delayed into place and mixed.

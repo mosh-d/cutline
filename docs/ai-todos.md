@@ -15,6 +15,8 @@
 - Stop stalled previews looking stuck; add Pre-render → done (P1-15)
 - Export download failing with "No file" → done (P1-16)
 - Keyframe animations → done (P1-17, D-18)
+- More text animations + video animations → done (P1-18, D-19)
+- Auto-captions from speech → done with local whisper.cpp (P1-19, D-20)
 
 ## Handoff
 
@@ -72,6 +74,12 @@ them. Next task: P1-05 (tests for the timeline maths).
   (P1-15); badge not observed due to paused rAF in the test tab (AT-10).
 - 2026-11-30 — export downloads survive a server restart via done.json markers; reproduced the 404 and
   verified the same URL returns the full MP4 after restart (P1-16/D-17).
+- 2026-11-30 — text animation pack (typewriter/bounce/pulse/wave/fly) and clip animations (fade,
+  zoom, Ken Burns, shake, sway); export frames verified (P1-18/D-19). Text size animation is impossible
+  here: drawtext's fontsize expression segfaults for every form tried.
+- 2026-11-30 — offline auto-captions via whisper.cpp base.en; binary/model under gitignored
+  `tools/whisper/`, endpoint + toolbar button, phrase timing mapped to the timeline (P1-19/D-20).
+  12 s transcription verified through the API; the button was not clicked on the live project.
 - 2026-11-30 — keyframes for clip zoom/pan and text position/opacity; shared interpolation, ffmpeg
   expressions, verified with a real export and frames (P1-17/D-18). drawtext fontsize expressions
   segfault this ffmpeg build, so text scale/rotation keyframes are deliberately absent.

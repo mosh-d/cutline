@@ -140,6 +140,8 @@ export default function App() {
           filter: 'none',
           filterIntensity: 1,
           transition: { kind: 'none', duration: 0.5 },
+          animation: 'none',
+          animationDuration: 0.6,
           keyframes: [],
         } as VideoClip,
       ],

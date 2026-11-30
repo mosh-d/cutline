@@ -2,6 +2,7 @@ node_modules/
 dist/
 media/
 temp/
+tools/whisper/
 .dev-pids.json
 *.log
 

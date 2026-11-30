@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../lib/editor';
+import { addAutoCaptions } from '../lib/actions';
 import { clamp, formatClock, layoutVideo, projectDuration } from '../lib/model';
 import type { AudioClip, TextClip, VideoClip } from '../types';
 import TRANSITIONS from '../../shared/transitions.json';
@@ -11,10 +12,26 @@ interface Props {
 }
 
 export default function Timeline({ onSplit, onDelete, onAddText }: Props) {
-  const { project, mediaMap, playback, selection, setSelection, update, pushHistory, zoom, setZoom } = useEditor();
+  const editor = useEditor();
+  const { project, mediaMap, playback, selection, setSelection, update, pushHistory, zoom, setZoom } = editor;
   const innerRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
+  const [captionBusy, setCaptionBusy] = useState(false);
+  const [captionNote, setCaptionNote] = useState('');
   const pps = zoom;
+
+  const runCaptions = async () => {
+    setCaptionBusy(true);
+    setCaptionNote('');
+    try {
+      const count = await addAutoCaptions(editor);
+      setCaptionNote(`${count} caption${count === 1 ? '' : 's'} added`);
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'Transcription failed');
+    } finally {
+      setCaptionBusy(false);
+    }
+  };
 
   const layout = layoutVideo(project.clips);
   const total = Math.max(projectDuration(project), 10);
@@ -211,10 +228,19 @@ export default function Timeline({ onSplit, onDelete, onAddText }: Props) {
         <button className="mini" onClick={onAddText} title="Add a text overlay">
           + Text
         </button>
+        <button
+          className="mini"
+          onClick={runCaptions}
+          disabled={captionBusy || !project.clips.length}
+          title="Transcribe the clip audio into text layers with local Whisper (offline)"
+        >
+          {captionBusy ? 'Transcribing…' : 'Captions'}
+        </button>
         <button className="mini danger" onClick={onDelete} disabled={!selection} title="Delete selection (Del)">
           Delete
         </button>
         <span className="hint">Space play · S split · Del remove</span>
+        {captionNote && <span className="hint">{captionNote}</span>}
         <div className="spacer" />
         <span className="muted small">{formatClock(projectDuration(project))}</span>
         <label className="zoom">

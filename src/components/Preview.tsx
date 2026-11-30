@@ -1,7 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime, hexToRgba, keyframeState, layoutVideo, projectDuration, textAnimation } from '../lib/model';
-import type { KeyframeState } from '../lib/model';
+import {
+  clamp,
+  clipAnimation,
+  formatTime,
+  hexToRgba,
+  keyframeState,
+  layoutVideo,
+  projectDuration,
+  textAnimation,
+  typewriterVisible,
+  TEXT_ANIMATION_CATALOG,
+} from '../lib/model';
+import type { ClipAnimationState, KeyframeState } from '../lib/model';
 import type { LayoutItem } from '../lib/model';
 import type { MediaItem, Project, TextClip, VideoClip } from '../types';
 import PRESETS from '../../shared/presets.json';
@@ -19,7 +30,10 @@ type ActiveClip = {
   item: LayoutItem;
   el: HTMLVideoElement | HTMLImageElement;
   kf: KeyframeState;
-  /** Keyframed pan in canvas pixels, clamped to the overscan so it matches zoompan. */
+  anim: ClipAnimationState;
+  /** Keyframe zoom multiplied by the clip animation's zoom, clamped to zoompan's range. */
+  zoom: number;
+  /** Combined pan in canvas pixels, clamped to the overscan so it matches zoompan. */
   pan: { x: number; y: number };
 };
 
@@ -212,7 +226,15 @@ export default function Preview() {
       const W = ctx.canvas.width;
       const H = ctx.canvas.height;
       const paint = (active: ActiveClip, alpha: number, dx: number, zoom: number) =>
-        paintClip(ctx, active.clip, active.el, alpha, dx + active.pan.x, active.pan.y, zoom * active.kf.scale);
+        paintClip(
+          ctx,
+          active.clip,
+          active.el,
+          alpha * active.anim.alpha,
+          dx + active.pan.x,
+          active.pan.y,
+          zoom * active.zoom
+        );
       switch (kind) {
         case 'slideLeft':
           paint(prev, 1, -progress * W, 1);
@@ -286,40 +308,56 @@ export default function Preview() {
         const size = Math.max(8, text.size * scale);
         const lineHeight = size * 1.25;
         const rows = text.text.split('\n');
+        const animDef = TEXT_ANIMATION_CATALOG.find((entry) => entry.id === text.animation);
+        const typing = animDef?.kind === 'type';
+        const totalChars = rows.join('').length;
+        const visibleChars = typing ? typewriterVisible(totalChars, anim.reveal, animDef?.maxSteps ?? 160) : totalChars;
+        if (typing && visibleChars <= 0) continue;
+        let remaining = visibleChars;
+        // Typing grows from the layer's left edge, which is also what the export
+        // can anchor to without measuring the full string.
+        const rowX = text.x * W + ox;
         ctx.save();
-        ctx.textAlign = 'center';
+        ctx.textAlign = typing ? 'left' : 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `${text.bold ? '700' : '400'} ${size}px "${text.font}", "Segoe UI", sans-serif`;
         ctx.globalAlpha = clamp(text.opacity ?? 1, 0, 1) * clamp(alpha, 0, 1);
 
+        const shownRows: string[] = [];
         rows.forEach((row, index) => {
-          const x = text.x * W + ox;
+          const shown = typing ? row.slice(0, clamp(remaining, 0, row.length)) : row;
+          if (typing) remaining -= row.length;
+          shownRows.push(shown);
           const y = text.y * H + oy + (index - (rows.length - 1) / 2) * lineHeight;
+          if (!shown) return;
+          const x = rowX;
           if (text.box) {
-            const metrics = ctx.measureText(row || ' ');
+            const metrics = ctx.measureText(shown);
             const padX = size * 0.28;
             ctx.fillStyle = hexToRgba(text.boxColor || '#000000', 0.55);
-            ctx.fillRect(x - metrics.width / 2 - padX, y - lineHeight / 2, metrics.width + padX * 2, lineHeight);
+            const boxX = typing ? x - padX : x - metrics.width / 2 - padX;
+            ctx.fillRect(boxX, y - lineHeight / 2, metrics.width + padX * 2, lineHeight);
           }
           ctx.shadowColor = 'rgba(0,0,0,0.55)';
           ctx.shadowBlur = size * 0.08;
           ctx.shadowOffsetY = size * 0.05;
           ctx.fillStyle = text.color || '#ffffff';
-          ctx.fillText(row, x, y);
+          ctx.fillText(shown, x, y);
           ctx.shadowColor = 'transparent';
           ctx.shadowBlur = 0;
           ctx.shadowOffsetY = 0;
         });
 
         if (selectedId === text.id) {
-          const widths = rows.map((row) => ctx.measureText(row || ' ').width);
+          const widths = shownRows.map((row) => ctx.measureText(row || ' ').width);
           const boxWidth = Math.max(...widths, 12) + size * 0.35;
           const boxHeight = rows.length * lineHeight + size * 0.25;
           ctx.globalAlpha = 1;
           ctx.strokeStyle = 'rgba(77,141,255,0.95)';
           ctx.lineWidth = Math.max(1, size * 0.03);
           ctx.setLineDash([size * 0.14, size * 0.1]);
-          ctx.strokeRect(text.x * W + ox - boxWidth / 2, text.y * H + oy - boxHeight / 2, boxWidth, boxHeight);
+          const boxX = typing ? rowX - size * 0.15 : rowX - boxWidth / 2;
+          ctx.strokeRect(boxX, text.y * H + oy - boxHeight / 2, boxWidth, boxHeight);
         }
         ctx.restore();
       }
@@ -351,21 +389,23 @@ export default function Preview() {
         const el = prepare(clip, item, time);
         if (!el) return;
         const rawKf = keyframeState(clip.keyframes, time - item.start);
+        const anim = clipAnimation(clip, time - item.start, item.duration);
         // Same 1–4x range the export's zoompan clamps to, so preview and file agree.
         const kf = { ...rawKf, scale: clamp(rawKf.scale, 1, 4) };
+        const zoom = clamp(kf.scale * anim.zoom, 1, 4);
         const iw = (el as HTMLVideoElement).videoWidth || (el as HTMLImageElement).naturalWidth;
         const ih = (el as HTMLVideoElement).videoHeight || (el as HTMLImageElement).naturalHeight;
         let panX = 0;
         let panY = 0;
         if (iw && ih) {
           // Only pan inside the overscan created by the zoom, matching zoompan's cropping.
-          const fit = Math.min(W / iw, H / ih) * Math.max(0.1, kf.scale);
+          const fit = Math.min(W / iw, H / ih) * zoom;
           const overscanX = Math.max(0, (iw * fit - W) / 2);
           const overscanY = Math.max(0, (ih * fit - H) / 2);
-          panX = clamp(kf.x * W, -overscanX, overscanX);
-          panY = clamp(kf.y * H, -overscanY, overscanY);
+          panX = clamp((kf.x + anim.dx) * W, -overscanX, overscanX);
+          panY = clamp((kf.y + anim.dy) * H, -overscanY, overscanY);
         }
-        active.push({ clip, item, el, kf, pan: { x: panX, y: panY } });
+        active.push({ clip, item, el, kf, anim, zoom, pan: { x: panX, y: panY } });
       });
 
       const activeIds = new Set(active.map((a) => a.clip.id));
@@ -420,7 +460,15 @@ export default function Preview() {
         const progress = clamp((time - next.item.start) / overlap, 0, 1);
         paintTransition(ctx, prev, next, kind, progress);
       } else if (active.length === 1) {
-        paintClip(ctx, active[0].clip, active[0].el, 1, active[0].pan.x, active[0].pan.y, active[0].kf.scale);
+        paintClip(
+          ctx,
+          active[0].clip,
+          active[0].el,
+          active[0].anim.alpha,
+          active[0].pan.x,
+          active[0].pan.y,
+          active[0].zoom
+        );
       }
 
       paintTexts(
@@ -561,7 +609,10 @@ export default function Preview() {
       const rows = text.text.split('\n');
       const width = Math.max(...rows.map((row) => ctx.measureText(row || ' ').width), 10);
       const height = rows.length * size * 1.25;
-      const left = text.x * canvas.width - width / 2 - size * 0.25;
+      const typing = text.animation === 'typewriter';
+      const left = typing
+        ? text.x * canvas.width - size * 0.15
+        : text.x * canvas.width - width / 2 - size * 0.25;
       const top = text.y * canvas.height - height / 2 - size * 0.15;
       if (x >= left && x <= left + width + size * 0.5 && y >= top && y <= top + height + size * 0.3) hit = text;
     }

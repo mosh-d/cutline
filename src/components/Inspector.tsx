@@ -1,5 +1,5 @@
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime, layoutVideo, TEXT_ANIMATION_CATALOG } from '../lib/model';
+import { clamp, CLIP_ANIMATION_CATALOG, formatTime, layoutVideo, TEXT_ANIMATION_CATALOG } from '../lib/model';
 import KeyframeEditor from './KeyframeEditor';
 import { deleteSelection } from '../lib/actions';
 import PRESETS from '../../shared/presets.json';
@@ -148,6 +148,42 @@ export default function Inspector() {
               />
               <span className="val">{Math.round(clip.filterIntensity * 100)}%</span>
             </div>
+          </div>
+
+          <div className="section">
+            <h3>Animation</h3>
+            <div className="two-col">
+              <label className="field">
+                <span>Style</span>
+                <select
+                  value={clip.animation || 'none'}
+                  onChange={(event) => patchClip({ animation: event.target.value })}
+                >
+                  {CLIP_ANIMATION_CATALOG.map((animation) => (
+                    <option key={animation.id} value={animation.id}>
+                      {animation.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Length</span>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0.1}
+                  max={10}
+                  value={round(clip.animationDuration ?? 0.6)}
+                  disabled={(clip.animation || 'none') === 'none'}
+                  onChange={(event) =>
+                    patchClip({ animationDuration: clamp(Number(event.target.value) || 0.6, 0.1, 10) })
+                  }
+                />
+              </label>
+            </div>
+            <p className="muted small">
+              Fades, zooms, Ken Burns and shake. Keyframes below are added on top, so both can run together.
+            </p>
           </div>
 
           <div className="section">
@@ -306,6 +342,9 @@ export default function Inspector() {
                 />
               </label>
             </div>
+            {(text.animation || 'none') === 'typewriter' && (
+              <p className="muted small">Typewriter reveals from the left edge of the X position.</p>
+            )}
             <div className="two-col">
               <label className="field">
                 <span>Start</span>

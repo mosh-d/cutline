@@ -11,8 +11,10 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Timeline** — one main video track (drag to reorder, trim either edge, split at the playhead) plus independent audio and text layers.
 - **Transitions** — 8: fade, fade to black, slide left/right, wipe left/right, zoom, circle, dissolve. They overlap the tail of one clip with the head of the next and preview exactly as they export.
 - **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
-- **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style, plus animations: fade in/out and slide up/down/left/right, with a per-layer animation length.
+- **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style, plus animations: fade in/out, slides and fly-ins from any edge, slides out, typewriter, bounce/drop in, opacity pulse and wave, each with a per-layer length.
 - **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
+- **Clip animations** — fade in, fade out, both, slow zoom in/out, punch, Ken Burns, shake and sway. They compose with keyframes and keep rendering in the export, not just the preview.
+- **Auto-captions** — one click transcribes the timeline's speech with a local Whisper model and adds timed, boxed caption layers. Offline, no account, no upload.
 - **Keyframes** — a clip can zoom and pan over its own duration; a text layer can move and fade. Add a point at the playhead in the Inspector and edit it in place; values interpolate linearly and the last point holds to the end.
 - **Auto-save with persistent history** — every edit is written to the browser ~0.4 s later, together with the undo and redo stacks, so closing the window and reopening it restores the timeline *and* keeps `Ctrl+Z` / `Ctrl+Shift+Z` working. The top bar shows "Saving…" / "Saved 14:32".
 - **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes. Target resolution is independent of the canvas: Full, **4K**, QHD, 1080p or 720p (sized by the short side, so portrait projects get 2160×3840 at 4K).
@@ -110,6 +112,23 @@ The top bar has a normal menu bar. Everything in it also has a key:
 quality cap (1280 / 960 / 720 px). The cap only affects the editing preview — exports always render
 at full project resolution — so it is the knob for a smoother preview on a weaker GPU.
 
+## Auto-captions (optional, offline)
+
+Speech-to-text needs a model; nothing in the browser can transcribe a file on its own. Cutline uses
+[whisper.cpp](https://github.com/ggml-org/whisper.cpp), which runs entirely on this machine:
+
+1. Download `whisper-bin-x64.zip` from whisper.cpp's latest release and extract it to
+   `tools/whisper/bin/` (the executables end up in `tools/whisper/bin/Release/`).
+2. Download the English model `ggml-base.en.bin` (148 MB) from
+   `huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin` into `tools/whisper/models/`.
+3. Restart the server. **Captions** in the timeline toolbar transcribes every clip that has audio and
+   places the phrases on the timeline.
+
+`tools/whisper/` is gitignored, so the binaries and model never enter the repository. Point at another
+install with `CUTLINE_WHISPER_BIN` and `CUTLINE_WHISPER_MODEL`. CPU speed is roughly real-time to 2×
+real-time for a 20 s clip on this machine; whisper.cpp splits long audio into phrases itself, and
+non-speech annotations like `(laughing)` are dropped.
+
 ## Everyday commands
 
 | Command | What it does |
@@ -177,7 +196,9 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - One video track; transitions only between adjacent clips on it.
 - One style per text layer; no keyframes, no PiP, no speed ramps.
 - Images default to 5 seconds.
-- Keyframes interpolate linearly (no easing curves yet). Text keyframes cover position and opacity, not scale or rotation: this ffmpeg build's `drawtext` segfaults on a dynamic font size and cannot rotate. Video keyframes clamp to 1–4× zoom, so panning only shows once zoomed in — that is exactly what `zoompan` can crop.
+- Keyframes interpolate linearly (no easing curves yet). Text keyframes cover position and opacity, not scale or rotation: this ffmpeg build's `drawtext` segfaults on a dynamic font size (confirmed again for every expression form tried) and cannot rotate. Video keyframes clamp to 1–4× zoom, so panning only shows once zoomed in — that is exactly what `zoompan` can crop.
+- Text "pulse" pulses opacity rather than size, for the same `drawtext` reason. Text animations never change size, so what you preview is what the file contains.
+- Auto-captions are only as good as the model: `base.en` is English-only and makes occasional word errors; a bigger model can be dropped in and pointed at with `CUTLINE_WHISPER_MODEL`. They are not word-level karaoke captions.
 - The preview still reads frames from the browser's decoders: Pre-render warms each clip's in-point, it does not cache every frame, so seeking deep into a long clip can still take a moment.
 - 4K is a real export target, not a canvas fiction: if the clips are 1080p the picture is upscaled, so export 4K when the sources are 4K. On this machine a 2-second 4K export took 4.8 s on `h264_amf` (≈23 Mbps, 5.7 MB).
 - Finished exports are re-registered from `temp/<job>/done.json` when the server starts, so their download link keeps working across restarts. An export that was still rendering when the server stopped is lost and has to be run again.

@@ -59,6 +59,16 @@ green, the behaviour was exercised, and docs are true.
   2.30 s show the clip zooming 100%→140% with pan and the "KEY" layer moving and fading to ~20%. ✅
   (canvas preview not observed: test tab's rAF was paused — AT-10)
 
+- **P1-18 — Text and clip animation packs.** Typewriter, bounce/drop, pulse, wave, fly-ins/outs for
+  text; fade in/out, zoom in/out, punch, Ken Burns, shake and sway for clips. Verified with two real
+  exports: frames show text revealing progressively, bounce decaying, wave moving, pulse opacity
+  changing, and the clip fade darkening the first frame while zoom/pan advance. ✅ (canvas preview not
+  observed — AT-10)
+- **P1-19 — Offline auto-captions.** Local whisper.cpp + `ggml-base.en.bin`; per-clip audio extraction,
+  segment-to-timeline mapping (start + speed), one caption text layer per phrase, toolbar button.
+  Verified `/api/captions/status` reports the model and a 12 s clip returned correctly shifted phrases;
+  the toolbar button itself was not clicked (it would transcribe the user's live project). ✅ partial
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`
@@ -78,4 +88,5 @@ green, the behaviour was exercised, and docs are true.
 
 ## Deliberately out of scope
 
-Multi-user, accounts, cloud sync, a second video track, keyframes, PiP, speed ramps, 8K, mobile.
+Multi-user, accounts, cloud sync, a second video track, PiP, speed ramps, 8K, mobile, cloud
+speech-to-text.

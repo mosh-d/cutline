@@ -1,0 +1,16 @@
+[
+  { "id": "none", "label": "None", "kind": "none" },
+
+  { "id": "fadeIn", "label": "Fade in", "kind": "fade", "in": true, "out": false },
+  { "id": "fadeOut", "label": "Fade out", "kind": "fade", "in": false, "out": true },
+  { "id": "fadeInOut", "label": "Fade in + out", "kind": "fade", "in": true, "out": true },
+
+  { "id": "zoomIn", "label": "Slow zoom in", "kind": "zoom", "from": 1, "to": 1.15, "dx": 0, "dy": 0 },
+  { "id": "zoomOut", "label": "Slow zoom out", "kind": "zoom", "from": 1.15, "to": 1, "dx": 0, "dy": 0 },
+  { "id": "punchIn", "label": "Punch in", "kind": "zoom", "from": 1.3, "to": 1, "dx": 0, "dy": 0 },
+  { "id": "punchOut", "label": "Punch out", "kind": "zoom", "from": 1, "to": 1.3, "dx": 0, "dy": 0 },
+  { "id": "kenBurns", "label": "Ken Burns", "kind": "zoom", "from": 1, "to": 1.2, "dx": 0.04, "dy": 0.015 },
+
+  { "id": "shake", "label": "Shake", "kind": "shake", "amount": 0.01, "cycles": 4, "zoom": 1.06 },
+  { "id": "sway", "label": "Sway", "kind": "sway", "amount": 0.03, "period": 3, "zoom": 1.1 }
+]

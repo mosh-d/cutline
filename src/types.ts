@@ -43,6 +43,9 @@ export interface VideoClip {
   filter: string;
   filterIntensity: number;
   transition: Transition;
+  /** Id from shared/clip-animations.json. */
+  animation: string;
+  animationDuration: number;
   keyframes: Keyframe[];
 }
 
