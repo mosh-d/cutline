@@ -1,0 +1,39 @@
+# To-dos
+
+## Owner's list
+
+- Add a desktop shortcut + launcher → done (P1-02)
+- Create a GitHub repo, push, README with install steps → done (P1-03)
+- Move the project to `Desktop/PROJECTS/Video Editor` → done (P1-01)
+- Follow the AI coding kit → done (P1-04)
+
+## Handoff
+
+Last session (2026-11-30): project moved out of the agent scratch folder to
+`C:\Users\WINDOWS\Desktop\PROJECTS\Video Editor`; launcher, shortcut, `check` script, kit docs and
+private GitHub repo added. The app builds and runs; UI interactions (canvas text drag, timeline
+trim/reorder, play/pause audio) were never clicked through by an agent — the owner should exercise
+them. Next task: P1-05 (tests for the timeline maths).
+
+## AI items
+
+- **AT-01** (2026-11-30) No automated tests exist. Every future change is unverified beyond
+  typecheck + build. → P1-05. Size: M.
+- **AT-02** (2026-11-30) `PUT /api/media` has no byte cap; a runaway upload can fill the disk.
+  `server/index.mjs`. → P1-06. Size: S.
+- **AT-03** (2026-11-30) `temp/` accumulates export folders forever. `server/index.mjs`. → P1-07.
+  Size: S.
+- **AT-04** (2026-11-30) No security headers; a local page can be framed. `server/index.mjs`.
+  → P1-08. Size: S.
+- **AT-05** (2026-11-30) `src/components/Preview.tsx` is 544 lines and owns rendering, audio,
+  transitions and text hit-testing. Split by responsibility before adding features (CLAUDE.md
+  rule). Size: M.
+- **AT-06** (2026-11-30) Export jobs are in memory only: a server restart loses progress and the
+  download link, though the MP4 stays in `temp/`. Acceptable for one user; document it in the UI if
+  it confuses. Size: S.
+- **AT-07** (2026-11-30) Untested on a machine without `h264_amf`: the `libx264` fallback path is
+  implemented but never exercised here. Verify before sharing the repo. Size: S.
+
+## Done
+
+- 2026-11-30 — launcher, shortcut, check script, kit adoption, move, GitHub repo.

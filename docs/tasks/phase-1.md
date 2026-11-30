@@ -1,0 +1,37 @@
+# Phase 1 — a solid local editor
+
+Phase 1 is finished features plus the gaps the first audit found. Done means: `npm run check` is
+green, the behaviour was exercised, and docs are true.
+
+## Done
+
+- **P1-01 — Move to `Desktop/PROJECTS/Video Editor`.** Done when the app builds and runs from the new
+  folder. ✅
+- **P1-02 — A one-click launcher.** `start.cmd` + `scripts/launch.mjs` + Desktop shortcut. Done when
+  double-clicking the shortcut opens the editor and closing the window stops the server. ✅ (shortcut
+  path verified; browser open verified once)
+- **P1-03 — Publish to GitHub.** Private repo `mosh-d/cutline`, README with install steps. ✅
+- **P1-04 — Adopt the AI coding kit.** `CLAUDE.md`, `AGENTS.md`, `docs/ai/`, decisions, tasks,
+  to-dos, audit. ✅
+
+## Next, in order
+
+- **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`
+  (`layoutVideo`, `projectDuration`, `splitVideoClip`) and a test that every id in
+  `shared/*.json` has a branch in both `server/ffmpeg.mjs` and the preview. Done when `npm run check`
+  runs the tests and they cover transition overlap at both edges.
+- **P1-06 — Cap the upload.** `PUT /api/media` streams to disk with no size limit; add a maximum
+  (e.g. 4 GB) and reject past it, deleting the partial file (AUD-04). Done when a request over the
+  cap gets a 413 and leaves no file behind.
+- **P1-07 — Clean `temp/`.** Delete job folders older than N days at startup; "clear finished
+  exports" in the UI. Done when a restart removes stale jobs and keeps running ones (AUD-07).
+- **P1-08 — Local security headers.** Add CSP (no `unsafe-inline`), `X-Content-Type-Options`,
+  `Referrer-Policy`, `frame-ancestors 'none'` to every response (AUD-01). Done when the editor loads
+  with them present and no console CSP violation.
+- **P1-09 — Preview on WebGL2 (only if needed).** See D-05/P1-02 decision. Done when 4 simultaneous
+  1080p layers preview at 30 fps on this machine, measured, not guessed.
+
+## Deliberately out of scope
+
+Multi-user, accounts, cloud sync, a second video track, keyframes, PiP, speed ramps, 4K export
+profiles, mobile.
