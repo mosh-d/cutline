@@ -82,9 +82,23 @@ directly produced no visible filter.
 
 ## D-10 — Private GitHub repository
 
+> **Replaced by D-14 (2026-11-30):** the repository is public so it can be shared.
+
 **Decision.** `github.com/mosh-d/cutline`, private.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
+
+## D-14 — The repository is public, without a licence
+
+**Decision.** `github.com/mosh-d/cutline` is public so the editor can be shared by link; no open-source
+licence is added (all rights reserved, stated in the README).
+**Why.** The owner asked to share it with someone. Publication is about access; a licence is a separate
+grant of rights, and choosing one for the owner would be the agent's decision, not theirs.
+**Checked before publishing.** No `.env`, key, credential or token in the tree or history; no personal
+names, emails or machine identifiers in the docs (the commit author address is in the history, which a
+public fork exposes).
+**Revisit if** the owner wants contributions or reuse: add a licence (MIT for permissiveness, or
+AGPL-3.0 if hosted modifications must stay open) and say so in the README.
 
 ## D-13 — Project and undo history share one `localStorage` document
 

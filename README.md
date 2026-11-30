@@ -188,4 +188,5 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - [`docs/audit-2026-11.md`](docs/audit-2026-11.md) — known findings.
 - [`CLAUDE.md`](CLAUDE.md) — the rules any AI agent follows in this repo.
 
-Private project, no licence granted for redistribution.
+Shared publicly as-is. No licence is granted — all rights reserved — so please don't redistribute or
+sell it without asking; open an issue or fork it for personal use.
