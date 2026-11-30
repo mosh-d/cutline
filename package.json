@@ -1,0 +1,31 @@
+{
+  "name": "cutline",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Cutline — a local, hardware-accelerated CapCut-style video editor",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "api": "node server/index.mjs",
+    "build": "node scripts/build.mjs",
+    "start": "node server/index.mjs",
+    "launch": "node scripts/launch.mjs",
+    "typecheck": "node scripts/typecheck.mjs",
+    "check": "node scripts/check.mjs",
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "typescript": "5.6.3",
+    "vite": "5.4.11"
+  }
+}
