@@ -29,6 +29,12 @@ green, the behaviour was exercised, and docs are true.
   Done when an edit survives a reload with Undo still enabled. ✅ (exercised in the running app:
   edit → saved (past 1) → reload → undo removed it → redo restored it)
 
+- **P1-13 — Text animations.** `shared/text-animations.json` (fade in/out, slide up/down/left/right)
+  drives both the canvas preview and the `drawtext` alpha/x/y expressions, with a per-layer animation
+  length in the Inspector. Done when an export with an animated layer renders and the text visibly
+  moves and fades. ✅ (2 s 1280×720 export completed; frames at 0.30 s and 1.50 s show the title
+  rising and reaching full opacity)
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`

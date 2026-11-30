@@ -1,5 +1,5 @@
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime } from '../lib/model';
+import { clamp, formatTime, TEXT_ANIMATION_CATALOG } from '../lib/model';
 import { deleteSelection } from '../lib/actions';
 import PRESETS from '../../shared/presets.json';
 import TRANSITIONS from '../../shared/transitions.json';
@@ -262,6 +262,35 @@ export default function Inspector() {
                 />
               </label>
             )}
+            <div className="two-col">
+              <label className="field">
+                <span>Animation</span>
+                <select
+                  value={text.animation || 'none'}
+                  onChange={(event) => patchText({ animation: event.target.value })}
+                >
+                  {TEXT_ANIMATION_CATALOG.map((animation) => (
+                    <option key={animation.id} value={animation.id}>
+                      {animation.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Animation length</span>
+                <input
+                  type="number"
+                  step={0.1}
+                  min={0.1}
+                  max={3}
+                  value={round(text.animationDuration ?? 0.5)}
+                  disabled={(text.animation || 'none') === 'none'}
+                  onChange={(event) =>
+                    patchText({ animationDuration: clamp(Number(event.target.value) || 0.5, 0.1, 3) })
+                  }
+                />
+              </label>
+            </div>
             <div className="two-col">
               <label className="field">
                 <span>Start</span>

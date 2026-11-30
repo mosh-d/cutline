@@ -1,4 +1,5 @@
-import type { Project, VideoClip } from '../types';
+import type { Project, TextClip, VideoClip } from '../types';
+import TEXT_ANIMATIONS from '../../shared/text-animations.json';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -35,6 +36,37 @@ export function layoutVideo(clips: VideoClip[]): { items: LayoutItem[]; total: n
     t = t + durations[i] - transitions[i];
   }
   return { items, total: clips.length ? items[items.length - 1].end : 0 };
+}
+
+interface TextAnimation {
+  id: string;
+  label: string;
+  mode: 'none' | 'in' | 'out';
+  fade: boolean;
+  dx: number;
+  dy: number;
+}
+
+export const TEXT_ANIMATION_CATALOG = TEXT_ANIMATIONS as TextAnimation[];
+
+/**
+ * Animation state for a text layer at a given time. Offsets are fractions of the
+ * canvas, so the preview multiplies by width/height and ffmpeg by `w`/`h`.
+ */
+export function textAnimation(text: TextClip, time: number): { alpha: number; dx: number; dy: number } {
+  const anim = TEXT_ANIMATION_CATALOG.find((entry) => entry.id === (text.animation || 'none')) || TEXT_ANIMATION_CATALOG[0];
+  if (!anim || anim.mode === 'none') return { alpha: 1, dx: 0, dy: 0 };
+  const span = Math.max(0.05, Number(text.end) - Number(text.start));
+  const duration = Math.min(Math.max(0.05, Number(text.animationDuration) || 0.5), span);
+  const progress =
+    anim.mode === 'out'
+      ? clamp((Number(text.end) - time) / duration, 0, 1)
+      : clamp((time - Number(text.start)) / duration, 0, 1);
+  return {
+    alpha: anim.fade ? progress : 1,
+    dx: anim.dx * (1 - progress),
+    dy: anim.dy * (1 - progress),
+  };
 }
 
 export function projectDuration(project: Project) {

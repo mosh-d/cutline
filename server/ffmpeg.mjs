@@ -9,6 +9,7 @@ const readJson = (p) => JSON.parse(fs.readFileSync(path.join(ROOT, p), 'utf8'));
 const PRESETS = readJson('shared/presets.json');
 const TRANSITIONS = readJson('shared/transitions.json');
 const FONTS = readJson('shared/fonts.json');
+const TEXT_ANIMATIONS = readJson('shared/text-animations.json');
 
 export function clipDuration(c) {
   const src = Math.max(0.05, Number(c.trimEnd) - Number(c.trimStart));
@@ -188,16 +189,32 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
     const font = fontFor(text.font || 'Segoe UI', !!text.bold, jobRel, jobDir);
     const color = `${text.color || '#ffffff'}@${opacity.toFixed(2)}`;
 
+    // Same catalog and maths as textAnimation() in src/lib/model.ts.
+    const anim = TEXT_ANIMATIONS.find((entry) => entry.id === (text.animation || 'none')) || TEXT_ANIMATIONS[0];
+    const span = Math.max(0.05, end - start);
+    const animDuration = Math.min(Math.max(0.05, Number(text.animationDuration) || 0.5), span);
+    // in-animations ramp 0→1 from the start; out-animations ramp 1→0 towards the end.
+    const progress =
+      anim.mode === 'out'
+        ? `min(1,max(0,(${end.toFixed(3)}-t)/${animDuration.toFixed(3)}))`
+        : `min(1,max(0,(t-${start.toFixed(3)})/${animDuration.toFixed(3)}))`;
+
     rows.forEach((row, ri) => {
       if (!row.trim()) return;
       const textFile = `${jobRel}/text_${ti}_${ri}.txt`;
       fs.writeFileSync(path.join(ROOT, textFile), row);
       const offsetY = (ri - (rows.length - 1) / 2) * lineHeight;
-      const xExpr = `w*${(Number(text.x ?? 0.5)).toFixed(4)}-text_w/2`;
-      const yExpr = `h*${(Number(text.y ?? 0.5)).toFixed(4)}-text_h/2+${offsetY.toFixed(2)}`;
+      let xExpr = `w*${(Number(text.x ?? 0.5)).toFixed(4)}-text_w/2`;
+      let yExpr = `h*${(Number(text.y ?? 0.5)).toFixed(4)}-text_h/2+${offsetY.toFixed(2)}`;
+      let alphaExpr = '';
+      if (anim.mode !== 'none') {
+        if (anim.dx) xExpr += `+(${anim.dx.toFixed(4)}*w)*(1-${progress})`;
+        if (anim.dy) yExpr += `+(${anim.dy.toFixed(4)}*h)*(1-${progress})`;
+        if (anim.fade) alphaExpr = `:alpha='${progress}'`;
+      }
       let filter =
         `${font ? `fontfile=${font}:` : ''}textfile=${textFile}:fontsize=${fontSize}:fontcolor=${color}` +
-        `:x=${xExpr}:y=${yExpr}:shadowcolor=black@0.55:shadowx=3:shadowy=3`;
+        `:x='${xExpr}':y='${yExpr}'${alphaExpr}:shadowcolor=black@0.55:shadowx=3:shadowy=3`;
       if (text.box) {
         filter += `:box=1:boxcolor=${text.boxColor || '#000000'}@0.55:boxborderw=${Math.round(fontSize * 0.22)}`;
       }

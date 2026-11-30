@@ -10,6 +10,7 @@
 - A top bar with the usual menus (files, export, shortcuts, preferences) → done (P1-11)
 - Auto-save and undo/redo that survive closing the app → done (P1-12, D-13)
 - Make the GitHub repo public so it can be shared → done (D-14)
+- Text animations → done (P1-13)
 
 ## Handoff
 
@@ -55,3 +56,5 @@ them. Next task: P1-05 (tests for the timeline maths).
 - 2026-11-30 — auto-save now persists the undo/redo stacks in the same session document; verified
   through a real reload in the browser (P1-12/D-13).
 - 2026-11-30 — repository switched to public, README footer and D-10/D-14 updated (no licence added).
+- 2026-11-30 — text animations (fade/slide) in the shared catalog, preview and export; verified by a
+  real export and extracted frames (P1-13).

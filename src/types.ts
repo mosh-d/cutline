@@ -56,6 +56,9 @@ export interface TextClip {
   box: boolean;
   boxColor: string;
   opacity: number;
+  /** Id from shared/text-animations.json. */
+  animation: string;
+  animationDuration: number;
 }
 
 export interface Project {

@@ -11,7 +11,7 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Timeline** — one main video track (drag to reorder, trim either edge, split at the playhead) plus independent audio and text layers.
 - **Transitions** — 8: fade, fade to black, slide left/right, wipe left/right, zoom, circle, dissolve. They overlap the tail of one clip with the head of the next and preview exactly as they export.
 - **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
-- **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style.
+- **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style, plus animations: fade in/out and slide up/down/left/right, with a per-layer animation length.
 - **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
 - **Auto-save with persistent history** — every edit is written to the browser ~0.4 s later, together with the undo and redo stacks, so closing the window and reopening it restores the timeline *and* keeps `Ctrl+Z` / `Ctrl+Shift+Z` working. The top bar shows "Saving…" / "Saved 14:32".
 - **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes.

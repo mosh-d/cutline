@@ -1,0 +1,9 @@
+[
+  { "id": "none", "label": "None", "mode": "none", "fade": false, "dx": 0, "dy": 0 },
+  { "id": "fadeIn", "label": "Fade in", "mode": "in", "fade": true, "dx": 0, "dy": 0 },
+  { "id": "fadeOut", "label": "Fade out", "mode": "out", "fade": true, "dx": 0, "dy": 0 },
+  { "id": "slideUp", "label": "Slide up", "mode": "in", "fade": true, "dx": 0, "dy": 0.1 },
+  { "id": "slideDown", "label": "Slide down", "mode": "in", "fade": true, "dx": 0, "dy": -0.1 },
+  { "id": "slideLeft", "label": "Slide left", "mode": "in", "fade": true, "dx": 0.12, "dy": 0 },
+  { "id": "slideRight", "label": "Slide right", "mode": "in", "fade": true, "dx": -0.12, "dy": 0 }
+]

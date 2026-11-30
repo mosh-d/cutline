@@ -22,6 +22,8 @@ export function addTextClip(editor: EditorApi) {
     box: false,
     boxColor: '#000000',
     opacity: 1,
+    animation: 'none',
+    animationDuration: 0.5,
   };
   update((p) => ({ ...p, texts: [...p.texts, clip] }));
   setSelection({ kind: 'text', id: clip.id });

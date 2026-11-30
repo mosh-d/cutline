@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime, hexToRgba, layoutVideo, projectDuration } from '../lib/model';
+import { clamp, formatTime, hexToRgba, layoutVideo, projectDuration, textAnimation } from '../lib/model';
 import type { LayoutItem } from '../lib/model';
 import type { MediaItem, Project, TextClip, VideoClip } from '../types';
 import PRESETS from '../../shared/presets.json';
@@ -261,6 +261,10 @@ export default function Preview() {
       const scale = W / proj.width;
       for (const text of proj.texts) {
         if (time < text.start || time > text.end) continue;
+        const anim = textAnimation(text, time);
+        if (anim.alpha <= 0.001) continue;
+        const ox = anim.dx * W;
+        const oy = anim.dy * H;
         const size = Math.max(8, text.size * scale);
         const lineHeight = size * 1.25;
         const rows = text.text.split('\n');
@@ -268,11 +272,11 @@ export default function Preview() {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `${text.bold ? '700' : '400'} ${size}px "${text.font}", "Segoe UI", sans-serif`;
-        ctx.globalAlpha = clamp(text.opacity ?? 1, 0, 1);
+        ctx.globalAlpha = clamp(text.opacity ?? 1, 0, 1) * anim.alpha;
 
         rows.forEach((row, index) => {
-          const x = text.x * W;
-          const y = text.y * H + (index - (rows.length - 1) / 2) * lineHeight;
+          const x = text.x * W + ox;
+          const y = text.y * H + oy + (index - (rows.length - 1) / 2) * lineHeight;
           if (text.box) {
             const metrics = ctx.measureText(row || ' ');
             const padX = size * 0.28;
@@ -297,7 +301,7 @@ export default function Preview() {
           ctx.strokeStyle = 'rgba(77,141,255,0.95)';
           ctx.lineWidth = Math.max(1, size * 0.03);
           ctx.setLineDash([size * 0.14, size * 0.1]);
-          ctx.strokeRect(text.x * W - boxWidth / 2, text.y * H - boxHeight / 2, boxWidth, boxHeight);
+          ctx.strokeRect(text.x * W + ox - boxWidth / 2, text.y * H + oy - boxHeight / 2, boxWidth, boxHeight);
         }
         ctx.restore();
       }
