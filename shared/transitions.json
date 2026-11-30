@@ -1,0 +1,12 @@
+[
+  { "id": "none", "label": "None", "xfade": "" },
+  { "id": "fade", "label": "Cross Fade", "xfade": "fade" },
+  { "id": "fadeBlack", "label": "Fade to Black", "xfade": "fadeblack" },
+  { "id": "slideLeft", "label": "Slide Left", "xfade": "slideleft" },
+  { "id": "slideRight", "label": "Slide Right", "xfade": "slideright" },
+  { "id": "wipeLeft", "label": "Wipe Left", "xfade": "wipeleft" },
+  { "id": "wipeRight", "label": "Wipe Right", "xfade": "wiperight" },
+  { "id": "zoom", "label": "Zoom", "xfade": "zoomin" },
+  { "id": "circle", "label": "Circle Open", "xfade": "circleopen" },
+  { "id": "dissolve", "label": "Dissolve", "xfade": "dissolve" }
+]

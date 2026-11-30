@@ -1,0 +1,9 @@
+node_modules/
+dist/
+media/
+temp/
+.dev-pids.json
+*.log
+
+# the kit master copy kept beside the project, not part of the app
+/ai-coding-kit/

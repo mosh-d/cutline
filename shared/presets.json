@@ -1,0 +1,11 @@
+[
+  { "id": "none", "label": "Original", "css": "none", "ffmpeg": "" },
+  { "id": "warm", "label": "Warm", "css": "saturate(1.12) sepia(0.16) brightness(1.04)", "ffmpeg": "colorbalance=rs=0.12:gs=0.03:bs=-0.10,eq=saturation=1.08" },
+  { "id": "cool", "label": "Cool", "css": "saturate(1.05) hue-rotate(-8deg) brightness(1.02)", "ffmpeg": "colorbalance=rs=-0.10:gs=0.01:bs=0.12,eq=saturation=1.02" },
+  { "id": "mono", "label": "Mono", "css": "grayscale(1) contrast(1.08)", "ffmpeg": "hue=s=0,eq=contrast=1.06" },
+  { "id": "noir", "label": "Noir", "css": "grayscale(1) contrast(1.35) brightness(0.95)", "ffmpeg": "hue=s=0,eq=contrast=1.35:brightness=-0.03" },
+  { "id": "vivid", "label": "Vivid", "css": "saturate(1.45) contrast(1.12) brightness(1.02)", "ffmpeg": "eq=saturation=1.45:contrast=1.12:brightness=0.02" },
+  { "id": "film", "label": "Film", "css": "sepia(0.14) saturate(0.85) contrast(0.95)", "ffmpeg": "curves=preset=vintage,eq=saturation=0.9" },
+  { "id": "dream", "label": "Dream", "css": "blur(0.4px) brightness(1.08) saturate(1.18)", "ffmpeg": "gblur=sigma=0.6,eq=brightness=0.06:saturation=1.15" },
+  { "id": "faded", "label": "Faded", "css": "contrast(0.85) brightness(1.1) saturate(0.8)", "ffmpeg": "eq=contrast=0.85:brightness=0.1:saturation=0.8" }
+]

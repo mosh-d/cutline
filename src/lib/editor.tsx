@@ -1,0 +1,206 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { MediaItem, Project, Selection } from '../types';
+import { listMedia } from './api';
+
+export class Playback {
+  time = 0;
+  playing = false;
+  private listeners = new Set<() => void>();
+
+  subscribe(fn: () => void) {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  }
+
+  emit() {
+    this.listeners.forEach((fn) => fn());
+  }
+
+  seek(time: number) {
+    this.time = Math.max(0, time);
+    this.emit();
+  }
+
+  setPlaying(playing: boolean) {
+    this.playing = playing;
+    this.emit();
+  }
+}
+
+export function emptyProject(): Project {
+  return {
+    name: 'Untitled project',
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    clips: [],
+    texts: [],
+    audio: [],
+  };
+}
+
+const STORAGE_KEY = 'cutline.project.v1';
+
+function loadProject(): Project {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyProject();
+    const parsed = JSON.parse(raw) as Project;
+    if (!parsed || !Array.isArray(parsed.clips)) return emptyProject();
+    return {
+      ...emptyProject(),
+      ...parsed,
+      clips: parsed.clips.map((c) => ({
+        ...c,
+        speed: typeof c.speed === 'number' ? c.speed : 1,
+        volume: typeof c.volume === 'number' ? c.volume : 1,
+        filter: c.filter || 'none',
+        filterIntensity: typeof c.filterIntensity === 'number' ? c.filterIntensity : 1,
+      })),
+      texts: parsed.texts || [],
+      audio: parsed.audio || [],
+    };
+  } catch {
+    return emptyProject();
+  }
+}
+
+interface EditorValue {
+  project: Project;
+  media: MediaItem[];
+  mediaMap: Map<string, MediaItem>;
+  selection: Selection;
+  setSelection: (selection: Selection) => void;
+  update: (fn: (project: Project) => Project, history?: boolean) => void;
+  pushHistory: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  playback: Playback;
+  zoom: number;
+  setZoom: (zoom: number) => void;
+  refreshMedia: () => Promise<void>;
+}
+
+const EditorContext = createContext<EditorValue | null>(null);
+
+export function EditorProvider({ children }: { children: React.ReactNode }) {
+  const [project, setProject] = useState<Project>(() => loadProject());
+  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [selection, setSelection] = useState<Selection>(null);
+  const [zoom, setZoom] = useState(60);
+  const [, setHistoryTick] = useState(0);
+
+  const projectRef = useRef(project);
+  projectRef.current = project;
+
+  const past = useRef<Project[]>([]);
+  const future = useRef<Project[]>([]);
+
+  const playbackRef = useRef<Playback | null>(null);
+  if (!playbackRef.current) playbackRef.current = new Playback();
+  const playback = playbackRef.current;
+
+  const commit = useCallback((next: Project) => {
+    projectRef.current = next;
+    setProject(next);
+  }, []);
+
+  const update = useCallback(
+    (fn: (project: Project) => Project, history = true) => {
+      const previous = projectRef.current;
+      const next = fn(previous);
+      if (!next || next === previous) return;
+      if (history) {
+        past.current = [...past.current.slice(-49), previous];
+        future.current = [];
+        setHistoryTick((t) => t + 1);
+      }
+      commit(next);
+    },
+    [commit]
+  );
+
+  const pushHistory = useCallback(() => {
+    past.current = [...past.current.slice(-49), projectRef.current];
+    future.current = [];
+    setHistoryTick((t) => t + 1);
+  }, []);
+
+  const undo = useCallback(() => {
+    const previous = past.current.pop();
+    if (!previous) return;
+    future.current = [projectRef.current, ...future.current].slice(0, 50);
+    commit(previous);
+    setHistoryTick((t) => t + 1);
+  }, [commit]);
+
+  const redo = useCallback(() => {
+    const next = future.current.shift();
+    if (!next) return;
+    past.current = [...past.current.slice(-49), projectRef.current];
+    commit(next);
+    setHistoryTick((t) => t + 1);
+  }, [commit]);
+
+  const refreshMedia = useCallback(async () => {
+    const items = await listMedia();
+    setMedia(items);
+    const ids = new Set(items.map((m) => m.id));
+    update(
+      (p) => {
+        const clips = p.clips.filter((c) => ids.has(c.mediaId));
+        const audio = p.audio.filter((a) => ids.has(a.mediaId));
+        if (clips.length === p.clips.length && audio.length === p.audio.length) return p;
+        return { ...p, clips, audio };
+      },
+      false
+    );
+  }, [update]);
+
+  useEffect(() => {
+    refreshMedia().catch(() => {});
+  }, [refreshMedia]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+      } catch {
+        /* quota */
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [project]);
+
+  const mediaMap = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
+
+  const value: EditorValue = {
+    project,
+    media,
+    mediaMap,
+    selection,
+    setSelection,
+    update,
+    pushHistory,
+    undo,
+    redo,
+    canUndo: past.current.length > 0,
+    canRedo: future.current.length > 0,
+    playback,
+    zoom,
+    setZoom,
+    refreshMedia,
+  };
+
+  return <EditorContext.Provider value={value}>{children}</EditorContext.Provider>;
+}
+
+export function useEditor() {
+  const value = useContext(EditorContext);
+  if (!value) throw new Error('useEditor must be used inside EditorProvider');
+  return value;
+}

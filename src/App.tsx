@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from 'react';
+import MediaPanel from './components/MediaPanel';
+import Preview from './components/Preview';
+import Inspector from './components/Inspector';
+import Timeline from './components/Timeline';
+import ExportDialog from './components/ExportDialog';
+import { useEditor } from './lib/editor';
+import { addTextClip, deleteSelection, splitAtPlayhead } from './lib/actions';
+import { uid } from './lib/model';
+import type { MediaItem, VideoClip } from './types';
+
+export default function App() {
+  const editor = useEditor();
+  const { project, media, update, undo, redo, canUndo, canRedo } = editor;
+  const [exportOpen, setExportOpen] = useState(false);
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      const api = editorRef.current;
+
+      if (event.code === 'Space') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('cutline:toggle-play'));
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) api.redo();
+        else api.undo();
+        return;
+      }
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault();
+        deleteSelection(api);
+        return;
+      }
+      if (event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        splitAtPlayhead(api);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  function addToTimeline(item: MediaItem) {
+    if (item.kind === 'audio') {
+      update((p) => ({
+        ...p,
+        audio: [
+          ...p.audio,
+          {
+            id: uid(),
+            mediaId: item.id,
+            start: 0,
+            trimStart: 0,
+            trimEnd: Math.min(item.duration, 600),
+            volume: 0.8,
+            fadeIn: 0,
+            fadeOut: 0,
+          },
+        ],
+      }));
+      return;
+    }
+    const length = item.kind === 'image' ? 5 : Math.min(item.duration, 600);
+    update((p) => ({
+      ...p,
+      clips: [
+        ...p.clips,
+        {
+          id: uid(),
+          mediaId: item.id,
+          trimStart: 0,
+          trimEnd: length,
+          speed: 1,
+          volume: 1,
+          muted: false,
+          filter: 'none',
+          filterIntensity: 1,
+          transition: { kind: 'none', duration: 0.5 },
+        } as VideoClip,
+      ],
+    }));
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="brand">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M4 5h16v14H4z" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M9 5v14M4 10h5M4 15h5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M12.5 9.5l5 2.5-5 2.5z" fill="currentColor" />
+          </svg>
+          <span>Cutline</span>
+        </div>
+        <input
+          className="project-name"
+          value={project.name}
+          onChange={(event) => update((p) => ({ ...p, name: event.target.value }), false)}
+          spellCheck={false}
+        />
+        <div className="spacer" />
+        <span className="chip subtle">{media.length} media</span>
+        <button className="ghost" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
+          Undo
+        </button>
+        <button className="ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
+          Redo
+        </button>
+        <button className="primary" onClick={() => setExportOpen(true)} disabled={!project.clips.length}>
+          Export
+        </button>
+      </header>
+
+      <div className="workspace">
+        <MediaPanel onAdd={addToTimeline} />
+        <Preview />
+        <Inspector />
+      </div>
+
+      <Timeline
+        onSplit={() => splitAtPlayhead(editor)}
+        onDelete={() => deleteSelection(editor)}
+        onAddText={() => addTextClip(editor)}
+      />
+
+      <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
+      {!project.clips.length && (
+        <div className="first-run-note">Import a video on the left, then click it to add it to the timeline.</div>
+      )}
+    </div>
+  );
+}

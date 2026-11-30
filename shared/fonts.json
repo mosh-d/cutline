@@ -1,0 +1,10 @@
+[
+  { "family": "Segoe UI", "regular": "segoeui.ttf", "bold": "segoeuib.ttf" },
+  { "family": "Arial", "regular": "arial.ttf", "bold": "arialbd.ttf" },
+  { "family": "Impact", "regular": "impact.ttf", "bold": "impact.ttf" },
+  { "family": "Georgia", "regular": "georgia.ttf", "bold": "georgiab.ttf" },
+  { "family": "Courier New", "regular": "cour.ttf", "bold": "courbd.ttf" },
+  { "family": "Verdana", "regular": "verdana.ttf", "bold": "verdanab.ttf" },
+  { "family": "Trebuchet MS", "regular": "trebuc.ttf", "bold": "trebucbd.ttf" },
+  { "family": "Times New Roman", "regular": "times.ttf", "bold": "timesbd.ttf" }
+]
