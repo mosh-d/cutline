@@ -48,6 +48,8 @@ green, the behaviour was exercised, and docs are true.
   badge could not be observed because the test tab's requestAnimationFrame was paused while hidden
   (AT-10).
 
+## Next, in order
+
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`
   (`layoutVideo`, `projectDuration`, `splitVideoClip`) and a test that every id in
   `shared/*.json` has a branch in both `server/ffmpeg.mjs` and the preview. Done when `npm run check`
