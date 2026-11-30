@@ -62,11 +62,13 @@ function normalizeProject(value: unknown): Project {
       filter: c.filter || 'none',
       filterIntensity: typeof c.filterIntensity === 'number' ? c.filterIntensity : 1,
       transition: c.transition || { kind: 'none', duration: 0.5 },
+      keyframes: Array.isArray(c.keyframes) ? c.keyframes : [],
     })),
     texts: (Array.isArray(parsed.texts) ? parsed.texts : []).map((text) => ({
       ...text,
       animation: text.animation || 'none',
       animationDuration: typeof text.animationDuration === 'number' ? text.animationDuration : 0.5,
+      keyframes: Array.isArray(text.keyframes) ? text.keyframes : [],
     })),
     audio: Array.isArray(parsed.audio) ? parsed.audio : [],
   };

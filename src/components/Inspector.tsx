@@ -1,5 +1,6 @@
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime, TEXT_ANIMATION_CATALOG } from '../lib/model';
+import { clamp, formatTime, layoutVideo, TEXT_ANIMATION_CATALOG } from '../lib/model';
+import KeyframeEditor from './KeyframeEditor';
 import { deleteSelection } from '../lib/actions';
 import PRESETS from '../../shared/presets.json';
 import TRANSITIONS from '../../shared/transitions.json';
@@ -11,7 +12,7 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 export default function Inspector() {
   const editor = useEditor();
-  const { project, mediaMap, selection, update, setSelection } = editor;
+  const { project, mediaMap, selection, update, setSelection, playback } = editor;
 
   const clip = selection?.kind === 'clip' ? project.clips.find((c) => c.id === selection.id) : undefined;
   const text = selection?.kind === 'text' ? project.texts.find((t) => t.id === selection.id) : undefined;
@@ -32,6 +33,9 @@ export default function Inspector() {
       history
     );
   };
+
+  const clipIndex = clip ? project.clips.findIndex((c) => c.id === clip.id) : -1;
+  const clipStart = clipIndex >= 0 ? layoutVideo(project.clips).items[clipIndex]?.start ?? 0 : 0;
 
   const patchAudio = (patch: Partial<AudioClip>, history = true) => {
     if (!audio) return;
@@ -144,6 +148,17 @@ export default function Inspector() {
               />
               <span className="val">{Math.round(clip.filterIntensity * 100)}%</span>
             </div>
+          </div>
+
+          <div className="section">
+            <h3>Keyframes</h3>
+            <KeyframeEditor
+              keyframes={clip.keyframes || []}
+              localTime={Math.max(0, playback.time - clipStart)}
+              channels={['scale', 'x', 'y']}
+              onChange={(keyframes) => patchClip({ keyframes })}
+              hint="Zoom and pan over the clip. The last keyframe holds to the end."
+            />
           </div>
 
           <div className="section">
@@ -316,6 +331,17 @@ export default function Inspector() {
               </label>
             </div>
             <p className="hint">Drag the text on the preview to position it.</p>
+          </div>
+
+          <div className="section">
+            <h3>Keyframes</h3>
+            <KeyframeEditor
+              keyframes={text.keyframes || []}
+              localTime={Math.max(0, playback.time - text.start)}
+              channels={['x', 'y', 'opacity']}
+              onChange={(keyframes) => patchText({ keyframes })}
+              hint="Move and fade the layer over its own duration."
+            />
           </div>
         </>
       )}

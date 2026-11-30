@@ -88,6 +88,22 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-18 — Keyframes are linearly interpolated, and only for channels ffmpeg can render
+
+**Decision.** `Keyframe { time, x, y, scale, opacity }` is stored per clip and per text layer, with
+times relative to that element's start. Video keyframes expose zoom and position; text keyframes
+expose position and opacity. Preview evaluates them with `keyframeState()`; the export turns each
+channel into a nested `if(lt(t,…),…)` expression — `zoompan` for clips (clamped 1–4×), `drawtext`
+x/y/alpha for text.
+**Why.** The channels were chosen from what both renderers can actually do. This ffmpeg build
+**segfaults** on a `drawtext` `fontsize` expression (tested with a local font through a filter
+script), and `drawtext` has no rotation, so text scaling/rotation would be preview-only and would
+break BR-04. `zoompan` exposes `time` but not `t`, so expressions pass the variable name in.
+**Cost, accepted.** Linear interpolation only. Video pan is clamped to the zoom's overscan so the
+preview shows the same crop `zoompan` produces; panning at 100% zoom therefore does nothing.
+**Revisit if** ffmpeg fixes expression fonts: add text scale keyframes; add easing by shaping the
+same interpolation function on both sides.
+
 ## D-17 — Finished exports are restored from `temp/`, not kept only in memory
 
 **Decision.** A successful export writes `temp/<job>/done.json`; at startup the server re-registers every

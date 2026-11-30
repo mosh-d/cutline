@@ -23,6 +23,38 @@ export function transitionDuration(a, b) {
   return Math.min(wanted, clipDuration(a) * 0.45, clipDuration(b) * 0.45);
 }
 
+/**
+ * Piecewise-linear ffmpeg expression for one keyframe channel.
+ * Returns null when there are no keyframes, so callers keep their plain path.
+ * `timeVar` is `t` for drawtext and `time` for zoompan; `offset` converts a
+ * layer-relative keyframe time into stream time.
+ */
+function keyframeExpr(keyframes, prop, fallback, options = {}) {
+  const timeVar = options.timeVar || 't';
+  const offset = Number(options.offset) || 0;
+  const clock = offset > 0 ? `(${timeVar}-${offset.toFixed(3)})` : timeVar;
+  const points = (Array.isArray(keyframes) ? keyframes : [])
+    .filter((k) => k && Number.isFinite(Number(k.time)))
+    .map((k) => ({
+      time: Math.max(0, Number(k.time)),
+      value: Number.isFinite(Number(k[prop])) ? Number(k[prop]) : fallback,
+    }))
+    .sort((a, b) => a.time - b.time);
+  if (!points.length) return null;
+
+  const num = (value) => value.toFixed(4);
+  let expr = num(points[points.length - 1].value);
+  for (let i = points.length - 2; i >= 0; i--) {
+    const from = points[i];
+    const to = points[i + 1];
+    const span = Math.max(0.001, to.time - from.time);
+    const segment =
+      `${num(from.value)}+(${num(to.value - from.value)})*(${clock}-${from.time.toFixed(3)})/${span.toFixed(3)}`;
+    expr = `if(lt(${clock},${to.time.toFixed(3)}),${segment},${expr})`;
+  }
+  return `if(lt(${clock},${points[0].time.toFixed(3)}),${num(points[0].value)},${expr})`;
+}
+
 /** Sequential layout: each transition overlaps the tail of a clip with the head of the next. */
 export function computeLayout(clips) {
   const durations = clips.map(clipDuration);
@@ -132,11 +164,25 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
       chain.push(
         `fps=${fps}`,
         `scale=${width}:${height}:force_original_aspect_ratio=decrease`,
-        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`,
-        'setsar=1',
-        'settb=AVTB',
-        'format=yuv420p'
+        `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`
       );
+
+      // Keyframed zoom/pan: only add this pass when the clip actually has keyframes.
+      // Pan is expressed in input pixels, which is half the zoomed overscan, matching
+      // the clamped offsets the canvas preview uses.
+      const zoomExpr = keyframeExpr(clip.keyframes, 'scale', 1, { timeVar: 'time' });
+      if (zoomExpr) {
+        const panX = keyframeExpr(clip.keyframes, 'x', 0, { timeVar: 'time' });
+        const panY = keyframeExpr(clip.keyframes, 'y', 0, { timeVar: 'time' });
+        chain.push(
+          `zoompan=z='max(1,min(4,${zoomExpr}))'` +
+            `:x='iw/2-(iw/zoom/2)-(${panX})*(iw/zoom)'` +
+            `:y='ih/2-(ih/zoom/2)-(${panY})*(ih/zoom)'` +
+            `:d=1:s=${width}x${height}:fps=${fps}`
+        );
+      }
+
+      chain.push('setsar=1', 'settb=AVTB', 'format=yuv420p');
 
       const preset = PRESETS.find((p) => p.id === clip.filter);
       const intensity = Math.max(0, Math.min(1, Number(clip.filterIntensity ?? 1)));
@@ -200,6 +246,11 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
         ? `min(1,max(0,(${end.toFixed(3)}-t)/${animDuration.toFixed(3)}))`
         : `min(1,max(0,(t-${start.toFixed(3)})/${animDuration.toFixed(3)}))`;
 
+    // Keyframe times are relative to the layer start; drawtext's t is stream time.
+    const kfX = keyframeExpr(text.keyframes, 'x', 0, { offset: start });
+    const kfY = keyframeExpr(text.keyframes, 'y', 0, { offset: start });
+    const kfOpacity = keyframeExpr(text.keyframes, 'opacity', 1, { offset: start });
+
     rows.forEach((row, ri) => {
       if (!row.trim()) return;
       const textFile = `${jobRel}/text_${ti}_${ri}.txt`;
@@ -207,12 +258,17 @@ export function buildExport({ project, mediaList, jobRel, jobDir, encoder }) {
       const offsetY = (ri - (rows.length - 1) / 2) * lineHeight;
       let xExpr = `w*${(Number(text.x ?? 0.5)).toFixed(4)}-text_w/2`;
       let yExpr = `h*${(Number(text.y ?? 0.5)).toFixed(4)}-text_h/2+${offsetY.toFixed(2)}`;
+      if (kfX) xExpr += `+(${kfX})*w`;
+      if (kfY) yExpr += `+(${kfY})*h`;
       let alphaExpr = '';
+      const fade = anim.mode !== 'none' && anim.fade;
       if (anim.mode !== 'none') {
         if (anim.dx) xExpr += `+(${anim.dx.toFixed(4)}*w)*(1-${progress})`;
         if (anim.dy) yExpr += `+(${anim.dy.toFixed(4)}*h)*(1-${progress})`;
-        if (anim.fade) alphaExpr = `:alpha='${progress}'`;
       }
+      if (fade && kfOpacity) alphaExpr = `:alpha='(${progress})*(${kfOpacity})'`;
+      else if (fade) alphaExpr = `:alpha='${progress}'`;
+      else if (kfOpacity) alphaExpr = `:alpha='${kfOpacity}'`;
       let filter =
         `${font ? `fontfile=${font}:` : ''}textfile=${textFile}:fontsize=${fontSize}:fontcolor=${color}` +
         `:x='${xExpr}':y='${yExpr}'${alphaExpr}:shadowcolor=black@0.55:shadowx=3:shadowy=3`;

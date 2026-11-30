@@ -1,4 +1,4 @@
-import type { Project, TextClip, VideoClip } from '../types';
+import type { Keyframe, Project, TextClip, VideoClip } from '../types';
 import TEXT_ANIMATIONS from '../../shared/text-animations.json';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -67,6 +67,46 @@ export function textAnimation(text: TextClip, time: number): { alpha: number; dx
     dx: anim.dx * (1 - progress),
     dy: anim.dy * (1 - progress),
   };
+}
+
+export interface KeyframeState {
+  x: number;
+  y: number;
+  scale: number;
+  opacity: number;
+}
+
+const neutralKeyframe: KeyframeState = { x: 0, y: 0, scale: 1, opacity: 1 };
+
+/** Linear interpolation between keyframes; holds the first/last value outside them. */
+export function keyframeState(keyframes: Keyframe[] | undefined, localTime: number): KeyframeState {
+  const list = (keyframes || []).filter((k) => Number.isFinite(k.time)).slice().sort((a, b) => a.time - b.time);
+  if (!list.length) return neutralKeyframe;
+  const valueOf = (k: Keyframe): KeyframeState => ({
+    x: Number.isFinite(k.x) ? k.x : 0,
+    y: Number.isFinite(k.y) ? k.y : 0,
+    scale: Number.isFinite(k.scale) ? k.scale : 1,
+    opacity: Number.isFinite(k.opacity) ? k.opacity : 1,
+  });
+  const first = valueOf(list[0]);
+  if (localTime <= list[0].time) return first;
+  for (let i = 1; i < list.length; i++) {
+    const to = list[i];
+    if (localTime <= to.time) {
+      const from = list[i - 1];
+      const a = valueOf(from);
+      const b = valueOf(to);
+      const span = Math.max(0.001, to.time - from.time);
+      const t = (localTime - from.time) / span;
+      return {
+        x: a.x + (b.x - a.x) * t,
+        y: a.y + (b.y - a.y) * t,
+        scale: a.scale + (b.scale - a.scale) * t,
+        opacity: a.opacity + (b.opacity - a.opacity) * t,
+      };
+    }
+  }
+  return valueOf(list[list.length - 1]);
 }
 
 export function projectDuration(project: Project) {

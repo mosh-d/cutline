@@ -13,6 +13,20 @@ export interface MediaItem {
   thumb: string | null;
 }
 
+export interface Keyframe {
+  id: string;
+  /** Seconds from the start of the clip or text layer. */
+  time: number;
+  /** Horizontal offset as a fraction of the canvas. */
+  x: number;
+  /** Vertical offset as a fraction of the canvas. */
+  y: number;
+  /** Multiplier for the clip's zoom (1 = unchanged). */
+  scale: number;
+  /** Multiplier for opacity (1 = unchanged). */
+  opacity: number;
+}
+
 export interface Transition {
   kind: string;
   duration: number;
@@ -29,6 +43,7 @@ export interface VideoClip {
   filter: string;
   filterIntensity: number;
   transition: Transition;
+  keyframes: Keyframe[];
 }
 
 export interface AudioClip {
@@ -59,6 +74,7 @@ export interface TextClip {
   /** Id from shared/text-animations.json. */
   animation: string;
   animationDuration: number;
+  keyframes: Keyframe[];
 }
 
 export interface Project {

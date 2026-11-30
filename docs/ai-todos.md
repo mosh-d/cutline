@@ -14,6 +14,7 @@
 - 4K exports → done (P1-14, D-15)
 - Stop stalled previews looking stuck; add Pre-render → done (P1-15)
 - Export download failing with "No file" → done (P1-16)
+- Keyframe animations → done (P1-17, D-18)
 
 ## Handoff
 
@@ -71,3 +72,6 @@ them. Next task: P1-05 (tests for the timeline maths).
   (P1-15); badge not observed due to paused rAF in the test tab (AT-10).
 - 2026-11-30 — export downloads survive a server restart via done.json markers; reproduced the 404 and
   verified the same URL returns the full MP4 after restart (P1-16/D-17).
+- 2026-11-30 — keyframes for clip zoom/pan and text position/opacity; shared interpolation, ffmpeg
+  expressions, verified with a real export and frames (P1-17/D-18). drawtext fontsize expressions
+  segfault this ffmpeg build, so text scale/rotation keyframes are deliberately absent.

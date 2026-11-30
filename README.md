@@ -13,6 +13,7 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
 - **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style, plus animations: fade in/out and slide up/down/left/right, with a per-layer animation length.
 - **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
+- **Keyframes** — a clip can zoom and pan over its own duration; a text layer can move and fade. Add a point at the playhead in the Inspector and edit it in place; values interpolate linearly and the last point holds to the end.
 - **Auto-save with persistent history** — every edit is written to the browser ~0.4 s later, together with the undo and redo stacks, so closing the window and reopening it restores the timeline *and* keeps `Ctrl+Z` / `Ctrl+Shift+Z` working. The top bar shows "Saving…" / "Saved 14:32".
 - **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes. Target resolution is independent of the canvas: Full, **4K**, QHD, 1080p or 720p (sized by the short side, so portrait projects get 2160×3840 at 4K).
 
@@ -176,6 +177,7 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - One video track; transitions only between adjacent clips on it.
 - One style per text layer; no keyframes, no PiP, no speed ramps.
 - Images default to 5 seconds.
+- Keyframes interpolate linearly (no easing curves yet). Text keyframes cover position and opacity, not scale or rotation: this ffmpeg build's `drawtext` segfaults on a dynamic font size and cannot rotate. Video keyframes clamp to 1–4× zoom, so panning only shows once zoomed in — that is exactly what `zoompan` can crop.
 - The preview still reads frames from the browser's decoders: Pre-render warms each clip's in-point, it does not cache every frame, so seeking deep into a long clip can still take a moment.
 - 4K is a real export target, not a canvas fiction: if the clips are 1080p the picture is upscaled, so export 4K when the sources are 4K. On this machine a 2-second 4K export took 4.8 s on `h264_amf` (≈23 Mbps, 5.7 MB).
 - Finished exports are re-registered from `temp/<job>/done.json` when the server starts, so their download link keeps working across restarts. An export that was still rendering when the server stopped is lost and has to be run again.

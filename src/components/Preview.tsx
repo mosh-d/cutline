@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../lib/editor';
-import { clamp, formatTime, hexToRgba, layoutVideo, projectDuration, textAnimation } from '../lib/model';
+import { clamp, formatTime, hexToRgba, keyframeState, layoutVideo, projectDuration, textAnimation } from '../lib/model';
+import type { KeyframeState } from '../lib/model';
 import type { LayoutItem } from '../lib/model';
 import type { MediaItem, Project, TextClip, VideoClip } from '../types';
 import PRESETS from '../../shared/presets.json';
@@ -13,7 +14,14 @@ type PoolEntry = {
   gain?: GainNode;
 };
 
-type ActiveClip = { clip: VideoClip; item: LayoutItem; el: HTMLVideoElement | HTMLImageElement };
+type ActiveClip = {
+  clip: VideoClip;
+  item: LayoutItem;
+  el: HTMLVideoElement | HTMLImageElement;
+  kf: KeyframeState;
+  /** Keyframed pan in canvas pixels, clamped to the overscan so it matches zoompan. */
+  pan: { x: number; y: number };
+};
 
 export default function Preview() {
   const editor = useEditor();
@@ -164,6 +172,7 @@ export default function Preview() {
       el: HTMLVideoElement | HTMLImageElement,
       alpha: number,
       dx: number,
+      dy: number,
       zoom: number
     ) => {
       const canvas = ctx.canvas;
@@ -177,7 +186,7 @@ export default function Preview() {
       const dw = iw * scale;
       const dh = ih * scale;
       const x = (W - dw) / 2 + dx;
-      const y = (H - dh) / 2;
+      const y = (H - dh) / 2 + dy;
 
       ctx.save();
       ctx.globalAlpha = clamp(alpha, 0, 1);
@@ -202,55 +211,57 @@ export default function Preview() {
     ) => {
       const W = ctx.canvas.width;
       const H = ctx.canvas.height;
+      const paint = (active: ActiveClip, alpha: number, dx: number, zoom: number) =>
+        paintClip(ctx, active.clip, active.el, alpha, dx + active.pan.x, active.pan.y, zoom * active.kf.scale);
       switch (kind) {
         case 'slideLeft':
-          paintClip(ctx, prev.clip, prev.el, 1, -progress * W, 1);
-          paintClip(ctx, next.clip, next.el, 1, (1 - progress) * W, 1);
+          paint(prev, 1, -progress * W, 1);
+          paint(next, 1, (1 - progress) * W, 1);
           break;
         case 'slideRight':
-          paintClip(ctx, prev.clip, prev.el, 1, progress * W, 1);
-          paintClip(ctx, next.clip, next.el, 1, -(1 - progress) * W, 1);
+          paint(prev, 1, progress * W, 1);
+          paint(next, 1, -(1 - progress) * W, 1);
           break;
         case 'wipeLeft':
-          paintClip(ctx, prev.clip, prev.el, 1, 0, 1);
+          paint(prev, 1, 0, 1);
           ctx.save();
           ctx.beginPath();
           ctx.rect(0, 0, W * progress, H);
           ctx.clip();
-          paintClip(ctx, next.clip, next.el, 1, 0, 1);
+          paint(next, 1, 0, 1);
           ctx.restore();
           break;
         case 'wipeRight':
-          paintClip(ctx, prev.clip, prev.el, 1, 0, 1);
+          paint(prev, 1, 0, 1);
           ctx.save();
           ctx.beginPath();
           ctx.rect(W * (1 - progress), 0, W * progress, H);
           ctx.clip();
-          paintClip(ctx, next.clip, next.el, 1, 0, 1);
+          paint(next, 1, 0, 1);
           ctx.restore();
           break;
         case 'zoom':
-          paintClip(ctx, prev.clip, prev.el, 1 - progress * 0.85, 0, 1 + progress * 0.18);
-          paintClip(ctx, next.clip, next.el, Math.min(1, progress * 1.5), 0, 1.25 - progress * 0.25);
+          paint(prev, 1 - progress * 0.85, 0, 1 + progress * 0.18);
+          paint(next, Math.min(1, progress * 1.5), 0, 1.25 - progress * 0.25);
           break;
         case 'circle':
-          paintClip(ctx, prev.clip, prev.el, 1, 0, 1);
+          paint(prev, 1, 0, 1);
           ctx.save();
           ctx.beginPath();
           ctx.arc(W / 2, H / 2, Math.hypot(W, H) * 0.5 * progress, 0, Math.PI * 2);
           ctx.clip();
-          paintClip(ctx, next.clip, next.el, 1, 0, 1);
+          paint(next, 1, 0, 1);
           ctx.restore();
           break;
         case 'fadeBlack':
-          if (progress < 0.5) paintClip(ctx, prev.clip, prev.el, 1 - progress * 2, 0, 1);
-          else paintClip(ctx, next.clip, next.el, (progress - 0.5) * 2, 0, 1);
+          if (progress < 0.5) paint(prev, 1 - progress * 2, 0, 1);
+          else paint(next, (progress - 0.5) * 2, 0, 1);
           break;
         case 'fade':
         case 'dissolve':
         default:
-          paintClip(ctx, prev.clip, prev.el, 1, 0, 1);
-          paintClip(ctx, next.clip, next.el, progress, 0, 1);
+          paint(prev, 1, 0, 1);
+          paint(next, progress, 0, 1);
           break;
       }
     };
@@ -267,9 +278,11 @@ export default function Preview() {
       for (const text of proj.texts) {
         if (time < text.start || time > text.end) continue;
         const anim = textAnimation(text, time);
-        if (anim.alpha <= 0.001) continue;
-        const ox = anim.dx * W;
-        const oy = anim.dy * H;
+        const kf = keyframeState(text.keyframes, time - text.start);
+        const alpha = anim.alpha * kf.opacity;
+        if (alpha <= 0.001) continue;
+        const ox = (anim.dx + kf.x) * W;
+        const oy = (anim.dy + kf.y) * H;
         const size = Math.max(8, text.size * scale);
         const lineHeight = size * 1.25;
         const rows = text.text.split('\n');
@@ -277,7 +290,7 @@ export default function Preview() {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `${text.bold ? '700' : '400'} ${size}px "${text.font}", "Segoe UI", sans-serif`;
-        ctx.globalAlpha = clamp(text.opacity ?? 1, 0, 1) * anim.alpha;
+        ctx.globalAlpha = clamp(text.opacity ?? 1, 0, 1) * clamp(alpha, 0, 1);
 
         rows.forEach((row, index) => {
           const x = text.x * W + ox;
@@ -336,7 +349,23 @@ export default function Preview() {
         if (!clip) return;
         if (time < item.start - 1e-4 || time > item.end + 1e-4) return;
         const el = prepare(clip, item, time);
-        if (el) active.push({ clip, item, el });
+        if (!el) return;
+        const rawKf = keyframeState(clip.keyframes, time - item.start);
+        // Same 1–4x range the export's zoompan clamps to, so preview and file agree.
+        const kf = { ...rawKf, scale: clamp(rawKf.scale, 1, 4) };
+        const iw = (el as HTMLVideoElement).videoWidth || (el as HTMLImageElement).naturalWidth;
+        const ih = (el as HTMLVideoElement).videoHeight || (el as HTMLImageElement).naturalHeight;
+        let panX = 0;
+        let panY = 0;
+        if (iw && ih) {
+          // Only pan inside the overscan created by the zoom, matching zoompan's cropping.
+          const fit = Math.min(W / iw, H / ih) * Math.max(0.1, kf.scale);
+          const overscanX = Math.max(0, (iw * fit - W) / 2);
+          const overscanY = Math.max(0, (ih * fit - H) / 2);
+          panX = clamp(kf.x * W, -overscanX, overscanX);
+          panY = clamp(kf.y * H, -overscanY, overscanY);
+        }
+        active.push({ clip, item, el, kf, pan: { x: panX, y: panY } });
       });
 
       const activeIds = new Set(active.map((a) => a.clip.id));
@@ -391,7 +420,7 @@ export default function Preview() {
         const progress = clamp((time - next.item.start) / overlap, 0, 1);
         paintTransition(ctx, prev, next, kind, progress);
       } else if (active.length === 1) {
-        paintClip(ctx, active[0].clip, active[0].el, 1, 0, 1);
+        paintClip(ctx, active[0].clip, active[0].el, 1, active[0].pan.x, active[0].pan.y, active[0].kf.scale);
       }
 
       paintTexts(

@@ -53,6 +53,12 @@ green, the behaviour was exercised, and docs are true.
   "Couldn't download - No file" after a restart (404) and verified the same URL returns 200 with the
   full MP4 afterwards. ✅
 
+- **P1-17 — Keyframes.** Per-clip zoom/pan and per-text position/opacity keyframes, edited from a
+  compact Inspector list (add at playhead, edit time and values, delete), interpolated in the preview
+  and rendered as `zoompan`/`drawtext` expressions. Verified by a real export: frames at 0.30 s and
+  2.30 s show the clip zooming 100%→140% with pan and the "KEY" layer moving and fading to ~20%. ✅
+  (canvas preview not observed: test tab's rAF was paused — AT-10)
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`

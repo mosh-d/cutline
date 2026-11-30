@@ -24,6 +24,7 @@ export function addTextClip(editor: EditorApi) {
     opacity: 1,
     animation: 'none',
     animationDuration: 0.5,
+    keyframes: [],
   };
   update((p) => ({ ...p, texts: [...p.texts, clip] }));
   setSelection({ kind: 'text', id: clip.id });
