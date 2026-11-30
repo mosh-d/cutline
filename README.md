@@ -1,0 +1,150 @@
+# Cutline
+
+A personal, offline, GPU-accelerated video editor for Windows. CapCut's core moves — trim, split, transitions, filters, text, mixed audio — on one timeline, exported by ffmpeg on your own graphics card.
+
+Everything runs on your machine. There is no account, no cloud, no upload and no telemetry: the editor is served by a local Node process bound to `127.0.0.1`, and your footage never leaves the disk it is on.
+
+![stack](https://img.shields.io/badge/stack-React%2018%20%2B%20TypeScript%20%2B%20Vite-blue) ![runtime](https://img.shields.io/badge/runtime-Node%2020%2B%20%C2%B7%20zero--dep%20API-green)
+
+## What it does
+
+- **Timeline** — one main video track (drag to reorder, trim either edge, split at the playhead) plus independent audio and text layers.
+- **Transitions** — 8: fade, fade to black, slide left/right, wipe left/right, zoom, circle, dissolve. They overlap the tail of one clip with the head of the next and preview exactly as they export.
+- **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
+- **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style.
+- **Audio** — per-clip gain, mixed and delayed to line up with the picture.
+- **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes.
+
+## Requirements
+
+| Piece | Version | Notes |
+|---|---|---|
+| Windows | 10 or 11 | Developed on Windows 11 |
+| Node.js | 20 or newer | `node -v` to check |
+| ffmpeg | 6 or newer | **Must be on `PATH`** — `ffmpeg -version` to check |
+
+A GPU with a hardware H.264 encoder is optional but is the whole point: on this machine (Radeon RX 560X) export runs on `h264_amf`.
+
+## Install
+
+1. **Install the prerequisites** (skip what you already have).
+
+   ```powershell
+   winget install OpenJS.NodeJS.LTS
+   winget install Gyan.FFmpeg
+   ```
+
+   Close and reopen your terminal afterwards so `node` and `ffmpeg` are found.
+
+2. **Get the code.**
+
+   ```powershell
+   git clone https://github.com/mosh-d/cutline.git
+   cd cutline
+   ```
+
+3. **Install the JavaScript dependencies.**
+
+   ```powershell
+   npm install
+   ```
+
+4. **Build the editor once.**
+
+   ```powershell
+   npm run build
+   ```
+
+5. **Start it.**
+
+   ```powershell
+   npm start
+   ```
+
+   Open <http://127.0.0.1:5174>. That is the whole app; nothing else is contacted.
+
+### Then: a desktop shortcut
+
+After step 4, either double-click **`start.cmd`** in the project folder, or create a shortcut on your Desktop:
+
+```powershell
+npm run shortcut
+```
+
+`start.cmd` / the shortcut will: check Node and ffmpeg, build the app if `dist/` is missing, start the local server, and open the editor in your default browser. Keep the console window open while you edit; close it to stop the server.
+
+## Everyday commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development: API on 5174 + Vite with hot reload on <http://127.0.0.1:5173> |
+| `npm run build` | Typecheck, then build `dist/` |
+| `npm start` | Serve the built app on <http://127.0.0.1:5174> |
+| `npm run launch` | Same as `start.cmd`: build if needed, start, open the browser |
+| `npm run check` | The single green/red gate: secret scan, typecheck, build |
+| `npm run typecheck` | TypeScript only |
+| `npm run shortcut` | Create/refresh the Desktop shortcut |
+
+Full detail, including how to change the port, is in [`docs/commands.md`](docs/commands.md).
+
+## Using it
+
+1. **Import** — drop video, audio or images into the media panel. Files are copied into `media/` on disk (not into a database), which is what lets ffmpeg read them directly.
+2. **Build the cut** — add clips to the main track in order; drag a clip's edges to trim; put the playhead where you want a cut and split.
+3. **Add a transition** — select a clip and pick a transition; it bends the join between it and the next clip.
+4. **Style it** — a filter and gain per clip; text layers with font, size, colour and background.
+5. **Export** — choose a resolution and press export. Progress is in the app; the finished MP4 downloads when it is done.
+
+## How it works
+
+```
+browser (React + canvas)                 Node (no dependencies)            ffmpeg
+─────────────────────────                ──────────────────────            ──────
+timeline + inspector  ── POST /api/export ──▶ build filtergraph  ──▶  h264_amf / libx264
+canvas preview        ◀── /media (Range) ── files on disk
+```
+
+- The preview draws on a canvas capped at 1280 px wide, pulling frames from hidden `<video>` elements, with Web Audio handling gain. It is deliberately an approximation of the export, not a second renderer.
+- The export is a single ffmpeg filtergraph: normalize every input, apply each clip's filter, blend transitions, crossfade or concatenate, draw text, mix audio.
+- `shared/presets.json`, `shared/transitions.json` and `shared/fonts.json` are the contract between the two. Adding a filter or transition means adding it there and implementing it once in each side — the reason preview and export match.
+
+## Project layout
+
+```
+src/            React editor: timeline, canvas preview, inspector, media panel, export dialog
+server/         Local API (Node http, no dependencies) and the ffmpeg filtergraph builder
+shared/         Filter, transition and font catalogs used by both renderers
+scripts/        dev, build, check, launcher and shortcut helpers
+docs/           Engineering notes, decisions, commands, tasks
+media/          Imported footage and thumbnails (git-ignored)
+temp/           Per-export scratch folders and rendered MP4s (git-ignored)
+```
+
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `ffmpeg was not found on PATH` | Install ffmpeg (§Install, step 1) and reopen the terminal. |
+| Export fails immediately | Run `ffmpeg -version` in the same terminal. If it works there, check the ffmpeg error shown in the export dialog; the last lines are the real reason. |
+| `EADDRINUSE` on 5174 | Something else owns the port. Start on another one: `set PORT=5199` then `npm start`. |
+| Blank page after `npm start` | `dist/` is missing or stale: `npm run build`, then reload. |
+| GPU encoder not used | The server probes `h264_amf` at startup and silently uses `libx264` when the GPU refuses. `GET /api/health` reports which one is active. |
+| Preview stutters with several clips | The preview is CPU-composited and capped at 1280 px by design; the export is unaffected. See `docs/decisions.md` (D-05). |
+
+## Limits, stated plainly
+
+- One video track; transitions only between adjacent clips on it.
+- One style per text layer; no keyframes, no PiP, no speed ramps.
+- Images default to 5 seconds.
+- Export jobs live in memory: restarting the server forgets them (the MP4 stays in `temp/`).
+- The preview is not frame-accurate at the cut; the render is.
+
+## Docs
+
+- [`docs/decisions.md`](docs/decisions.md) — why the stack is what it is.
+- [`docs/commands.md`](docs/commands.md) — every command and setting.
+- [`docs/tasks/phase-1.md`](docs/tasks/phase-1.md) — what is planned next.
+- [`docs/audit-2026-11.md`](docs/audit-2026-11.md) — known findings.
+- [`CLAUDE.md`](CLAUDE.md) — the rules any AI agent follows in this repo.
+
+Private project, no licence granted for redistribution.
