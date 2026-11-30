@@ -12,6 +12,7 @@
 - Make the GitHub repo public so it can be shared → done (D-14)
 - Text animations → done (P1-13)
 - 4K exports → done (P1-14, D-15)
+- Stop stalled previews looking stuck; add Pre-render → done (P1-15)
 
 ## Handoff
 
@@ -39,6 +40,10 @@ them. Next task: P1-05 (tests for the timeline maths).
   it confuses. Size: S.
 - **AT-07** (2026-11-30) Untested on a machine without `h264_amf`: the `libx264` fallback path is
   implemented but never exercised here. Verify before sharing the repo. Size: S.
+- **AT-10** (2026-11-30) The preview buffering badge and Pre-render were not seen in a live browser: the
+  test tab's requestAnimationFrame is paused while hidden, so the canvas never repaints there. The warm
+  path itself was verified (the hidden video seeked to its in-point, readyState 4). Play a clip with
+  Pre-render pressed once and confirm the badge appears on a deliberate stall. Size: S.
 - **AT-09** (2026-11-30) The new menu bar, shortcut sheet and preferences dialog pass typecheck and
   build, but no agent opened a menu, pressed an accelerator or changed a preference in a browser.
   Check the dropdown alignment and that Preferences survives a reload. Size: S.
@@ -61,3 +66,5 @@ them. Next task: P1-05 (tests for the timeline maths).
   real export and extracted frames (P1-13).
 - 2026-11-30 — 4K/QHD/1080p/720p export targets with short-side sizing and a 45 Mbps cap; verified
   by a real 3840×2160 h264_amf render (P1-14/D-15).
+- 2026-11-30 — preview readiness gate, buffering badge, stall-aware clock and Pre-render button
+  (P1-15); badge not observed due to paused rAF in the test tab (AT-10).

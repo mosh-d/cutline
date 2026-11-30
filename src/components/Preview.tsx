@@ -37,6 +37,11 @@ export default function Preview() {
   setSelectionRef.current = setSelection;
 
   const [playing, setPlaying] = useState(() => playback.playing);
+  const [buffering, setBuffering] = useState(false);
+  const [warming, setWarming] = useState<{ done: number; total: number } | null>(null);
+  const bufferingRef = useRef(false);
+  const bufferingSinceRef = useRef(0);
+  const warmRef = useRef<(() => void) | null>(null);
   const pool = useRef(new Map<string, PoolEntry>());
   const audioCtxRef = useRef<AudioContext | null>(null);
   const dragRef = useRef<{ id: string; startX: number; startY: number; x: number; y: number; w: number; h: number } | null>(
@@ -307,6 +312,13 @@ export default function Preview() {
       }
     };
 
+    const setBufferingState = (value: boolean) => {
+      if (bufferingRef.current === value) return;
+      bufferingRef.current = value;
+      if (value) bufferingSinceRef.current = performance.now();
+      setBuffering(value);
+    };
+
     const draw = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -316,12 +328,6 @@ export default function Preview() {
       const time = playback.time;
       const W = canvas.width;
       const H = canvas.height;
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.filter = 'none';
-      ctx.fillStyle = '#05060a';
-      ctx.fillRect(0, 0, W, H);
 
       const layout = layoutVideo(proj.clips);
       const active: ActiveClip[] = [];
@@ -354,6 +360,29 @@ export default function Preview() {
         if (entry.gain) entry.gain.gain.value = 0;
       });
 
+      // Never paint over the last good frame while a clip has no decoded frame yet.
+      // Clearing the canvas here was what made stalls look like black screens or stills.
+      const waiting = active.some(({ el }) => {
+        if (el.tagName === 'IMG') {
+          const image = el as HTMLImageElement;
+          // A failed image never gets a width; do not wait on it forever.
+          return image.naturalWidth === 0 && !image.complete;
+        }
+        const video = el as HTMLVideoElement;
+        return !video.error && (video.readyState < 2 || video.seeking);
+      });
+      if (waiting) {
+        setBufferingState(true);
+        return;
+      }
+      setBufferingState(false);
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.filter = 'none';
+      ctx.fillStyle = '#05060a';
+      ctx.fillRect(0, 0, W, H);
+
       if (active.length >= 2) {
         const prev = active[0];
         const next = active[1];
@@ -375,12 +404,62 @@ export default function Preview() {
       if (timeRef.current) timeRef.current.textContent = formatTime(playback.time);
     };
 
+    // Warms every clip at its in-point so the first play does not stall on a seek.
+    const seekReady = (video: HTMLVideoElement, time: number) =>
+      new Promise<void>((resolve) => {
+        let finished = false;
+        let timer = 0;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          video.removeEventListener('seeked', finish);
+          video.removeEventListener('loadeddata', finish);
+          window.clearTimeout(timer);
+          resolve();
+        };
+        timer = window.setTimeout(finish, 1500);
+        video.addEventListener('seeked', finish);
+        video.addEventListener('loadeddata', finish);
+        try {
+          video.currentTime = time;
+        } catch {
+          finish();
+          return;
+        }
+        if (video.readyState >= 2 && Math.abs(video.currentTime - time) < 0.05) finish();
+      });
+
+    const warm = async () => {
+      const clips = projectRef.current.clips;
+      if (!clips.length) return;
+      playback.playing = false;
+      playback.emit();
+      setWarming({ done: 0, total: clips.length });
+      for (let index = 0; index < clips.length; index++) {
+        const clip = clips[index];
+        const media = mediaMapRef.current.get(clip.mediaId);
+        if (media) {
+          const entry = getEntry(clip, media);
+          if (!entry.isImage) {
+            const startAt = clamp(clip.trimStart + 0.05, 0, Math.max(clip.trimStart, clip.trimEnd - 0.02));
+            await seekReady(entry.el as HTMLVideoElement, startAt);
+          }
+        }
+        setWarming({ done: index + 1, total: clips.length });
+      }
+      setWarming(null);
+    };
+    warmRef.current = warm;
+
     const loop = (now: number) => {
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       if (playback.playing) {
         const total = projectDuration(projectRef.current);
-        playback.time = Math.min(total, playback.time + dt);
+        // Freeze the clock while the picture is not ready, so audio and video stay together —
+        // but never for more than 2 s, so one broken file cannot stop playback for good.
+        const stalled = bufferingRef.current && performance.now() - bufferingSinceRef.current < 2000;
+        if (!stalled) playback.time = Math.min(total, playback.time + dt);
         if (playback.time >= total) {
           playback.time = total;
           playback.playing = false;
@@ -422,6 +501,7 @@ export default function Preview() {
           /* noop */
         }
       });
+      warmRef.current = null;
       pool.current.clear();
       audioCtxRef.current?.close().catch(() => {});
       audioCtxRef.current = null;
@@ -513,6 +593,12 @@ export default function Preview() {
           onPointerUp={handlePointerUp}
           aria-label="Video preview"
         />
+        {(buffering || warming) && (
+          <div className="preview-loading" role="status" aria-live="polite">
+            <span className="spinner" aria-hidden="true" />
+            <span>{warming ? `Pre-rendering ${warming.done} / ${warming.total}` : 'Rendering preview…'}</span>
+          </div>
+        )}
         {!project.clips.length && <div className="preview-empty">Add a clip to start editing</div>}
       </div>
 
@@ -532,6 +618,14 @@ export default function Preview() {
               <path d="M8 5l11 7-11 7z" fill="currentColor" />
             </svg>
           )}
+        </button>
+        <button
+          className="ghost pre-render"
+          onClick={() => warmRef.current?.()}
+          disabled={!project.clips.length || warming !== null}
+          title="Warm every clip at its in-point so playback starts without stalling"
+        >
+          {warming ? `Pre-rendering ${warming.done}/${warming.total}` : 'Pre-render'}
         </button>
         <span className="time readout">
           <span ref={timeRef}>00:00.0</span>

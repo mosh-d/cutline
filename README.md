@@ -141,7 +141,7 @@ timeline + inspector  ── POST /api/export ──▶ build filtergraph  ─�
 canvas preview        ◀── /media (Range) ── files on disk
 ```
 
-- The preview draws on a canvas capped at 1280 px wide, pulling frames from hidden `<video>` elements, with Web Audio handling gain. It is deliberately an approximation of the export, not a second renderer.
+- The preview draws on a canvas capped at 1280 px wide, pulling frames from hidden `<video>` elements, with Web Audio handling gain. It is deliberately an approximation of the export, not a second renderer. When a clip has no decoded frame yet it keeps the last good picture and shows a "Rendering preview…" badge instead of going black, and holds the playback clock until the picture is ready. **Pre-render** in the transport warms every clip at its in-point so the first play does not stall on a seek.
 - The export is a single ffmpeg filtergraph: normalize every input, apply each clip's filter, blend transitions, crossfade or concatenate, draw text, mix audio.
 - `shared/presets.json`, `shared/transitions.json` and `shared/fonts.json` are the contract between the two. Adding a filter or transition means adding it there and implementing it once in each side — the reason preview and export match.
 
@@ -176,6 +176,7 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - One video track; transitions only between adjacent clips on it.
 - One style per text layer; no keyframes, no PiP, no speed ramps.
 - Images default to 5 seconds.
+- The preview still reads frames from the browser's decoders: Pre-render warms each clip's in-point, it does not cache every frame, so seeking deep into a long clip can still take a moment.
 - 4K is a real export target, not a canvas fiction: if the clips are 1080p the picture is upscaled, so export 4K when the sources are 4K. On this machine a 2-second 4K export took 4.8 s on `h264_amf` (≈23 Mbps, 5.7 MB).
 - Export jobs live in memory: restarting the server forgets them (the MP4 stays in `temp/`).
 - The project and its undo history live in this browser profile (`localStorage`, 50 steps). Another browser or profile starts empty, and clearing site data deletes both. If the ~5 MB quota fills, the project is kept and the history is trimmed first.

@@ -40,7 +40,13 @@ green, the behaviour was exercised, and docs are true.
   rises to 45 Mbps. Done when a real 4K render completes and probes at 3840×2160. ✅ (2 s at 4K30 via
   `h264_amf`: 4.8 s, 3840×2160, yuv420p, ≈22.9 Mbps, 5.7 MB)
 
-## Next, in order
+- **P1-15 — Honest preview stalls.** The canvas no longer clears to black when an active clip has
+  no decoded frame: it keeps the last good picture, shows a "Rendering preview…" badge, and freezes
+  the playback clock (max 2 s) so audio and picture stay together. **Pre-render** in the transport
+  seeks each clip to its in-point and reports progress. ⚠️ Implemented and building; the warm path
+  was exercised in the browser (element seeked to 0.05 s, readyState 4), but canvas frames and the
+  badge could not be observed because the test tab's requestAnimationFrame was paused while hidden
+  (AT-10).
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`
   (`layoutVideo`, `projectDuration`, `splitVideoClip`) and a test that every id in

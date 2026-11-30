@@ -88,6 +88,23 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-16 — The preview waits for a decoded frame instead of painting black
+
+**Decision.** `Preview.tsx` paints only when every active element can supply a frame (`readyState ≥ 2`,
+not seeking, no media error); otherwise it leaves the previous canvas frame intact and shows a
+"Rendering preview…" badge. The playback clock stops while that badge is up, for at most 2 s. A
+**Pre-render** action seeks each clip's element to its in-point and reports progress.
+**Why.** The old loop cleared the canvas every frame and drew whatever the element had, so an
+undecoded seek looked like a black screen or a frozen still while the clock kept running — then the
+next drift correction seeked again, which is the "stuck video" the owner reported. Keeping the last
+good frame and holding the clock turns a confusing failure into an honest wait, and warming in-points
+removes the most common cause (a cold seek into a long file).
+**Cost, accepted.** A genuine decode problem now shows a badge rather than new pictures, and the 2 s
+cap means a broken file cannot freeze playback forever. This is not frame caching: deep seeks in long
+GOPs can still pause.
+**Revisit if** inline playback still stutters on long files — then decode with WebCodecs into a frame
+cache (the D-05 renderer change) rather than warming more aggressively.
+
 ## D-15 — Export targets are short-side sizes, decoupled from the canvas
 
 **Decision.** The export dialog offers Full, 4K, QHD, 1080p and 720p, where the number is the target's
