@@ -48,6 +48,11 @@ green, the behaviour was exercised, and docs are true.
   badge could not be observed because the test tab's requestAnimationFrame was paused while hidden
   (AT-10).
 
+- **P1-16 — Downloads survive a restart.** Finished exports write `temp/<job>/done.json`; startup
+  re-registers marked jobs so `/api/export/<id>/file` keeps serving them. Reproduced the browser's
+  "Couldn't download - No file" after a restart (404) and verified the same URL returns 200 with the
+  full MP4 afterwards. ✅
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`

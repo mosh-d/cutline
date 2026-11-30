@@ -178,7 +178,7 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - Images default to 5 seconds.
 - The preview still reads frames from the browser's decoders: Pre-render warms each clip's in-point, it does not cache every frame, so seeking deep into a long clip can still take a moment.
 - 4K is a real export target, not a canvas fiction: if the clips are 1080p the picture is upscaled, so export 4K when the sources are 4K. On this machine a 2-second 4K export took 4.8 s on `h264_amf` (≈23 Mbps, 5.7 MB).
-- Export jobs live in memory: restarting the server forgets them (the MP4 stays in `temp/`).
+- Finished exports are re-registered from `temp/<job>/done.json` when the server starts, so their download link keeps working across restarts. An export that was still rendering when the server stopped is lost and has to be run again.
 - The project and its undo history live in this browser profile (`localStorage`, 50 steps). Another browser or profile starts empty, and clearing site data deletes both. If the ~5 MB quota fills, the project is kept and the history is trimmed first.
 - The preview is not frame-accurate at the cut; the render is.
 

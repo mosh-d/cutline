@@ -88,6 +88,19 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-17 — Finished exports are restored from `temp/`, not kept only in memory
+
+**Decision.** A successful export writes `temp/<job>/done.json`; at startup the server re-registers every
+marked folder as a finished job. Unmarked folders (a render cut short, or a manual copy) are ignored.
+**Why.** The download link is `/api/export/<id>/file`, and the job map used to be the only record of that
+id. Restarting the server (or relaunching the launcher after closing its window) turned a finished
+export into a 404, which the browser reports as "Couldn't download - No file" while the dialog still says
+complete. The MP4 was always on disk, so the record belongs on disk too.
+**Cost, accepted.** The marker is written after ffmpeg exits, so a partial file is never offered. An
+export still rendering when the process dies is still lost.
+**Revisit if** exports need to be listed and managed in the UI: scan `temp/` into an index with project
+names and dates (part of P1-07's cleanup work).
+
 ## D-16 — The preview waits for a decoded frame instead of painting black
 
 **Decision.** `Preview.tsx` paints only when every active element can supply a frame (`readyState ≥ 2`,

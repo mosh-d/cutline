@@ -13,6 +13,7 @@
 - Text animations → done (P1-13)
 - 4K exports → done (P1-14, D-15)
 - Stop stalled previews looking stuck; add Pre-render → done (P1-15)
+- Export download failing with "No file" → done (P1-16)
 
 ## Handoff
 
@@ -35,9 +36,9 @@ them. Next task: P1-05 (tests for the timeline maths).
 - **AT-05** (2026-11-30) `src/components/Preview.tsx` is 544 lines and owns rendering, audio,
   transitions and text hit-testing. Split by responsibility before adding features (CLAUDE.md
   rule). Size: M.
-- **AT-06** (2026-11-30) Export jobs are in memory only: a server restart loses progress and the
-  download link, though the MP4 stays in `temp/`. Acceptable for one user; document it in the UI if
-  it confuses. Size: S.
+- **AT-06** (2026-11-30, updated) Finished exports now survive a restart: they are restored from
+  `temp/<job>/done.json` at startup and stay downloadable. A render that was in flight when the server
+  stopped is still lost, and the export dialog does not reconnect to a job after a page reload. Size: S.
 - **AT-07** (2026-11-30) Untested on a machine without `h264_amf`: the `libx264` fallback path is
   implemented but never exercised here. Verify before sharing the repo. Size: S.
 - **AT-10** (2026-11-30) The preview buffering badge and Pre-render were not seen in a live browser: the
@@ -68,3 +69,5 @@ them. Next task: P1-05 (tests for the timeline maths).
   by a real 3840×2160 h264_amf render (P1-14/D-15).
 - 2026-11-30 — preview readiness gate, buffering badge, stall-aware clock and Pre-render button
   (P1-15); badge not observed due to paused rAF in the test tab (AT-10).
+- 2026-11-30 — export downloads survive a server restart via done.json markers; reproduced the 404 and
+  verified the same URL returns the full MP4 after restart (P1-16/D-17).

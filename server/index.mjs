@@ -226,6 +226,38 @@ async function handleUpload(req, res, url) {
 
 const jobs = new Map();
 
+// A finished export is a folder in temp/ with a done.json marker. Re-registering those
+// at startup is what keeps a download link working after the server restarts.
+function restoreJobs() {
+  let entries = [];
+  try {
+    entries = fs.readdirSync(TEMP_DIR, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  let restored = 0;
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !/^[a-f0-9-]{36}$/.test(entry.name)) continue;
+    const dir = path.join(TEMP_DIR, entry.name);
+    const output = path.join(dir, 'output.mp4');
+    const marker = path.join(dir, 'done.json');
+    if (!fs.existsSync(marker) || !fs.existsSync(output)) continue;
+    jobs.set(entry.name, {
+      id: entry.name,
+      status: 'done',
+      progress: 100,
+      error: null,
+      output,
+      startedAt: fs.statSync(output).mtimeMs,
+      duration: 0,
+    });
+    restored += 1;
+  }
+  if (restored) console.log(`[cutline] ${restored} finished export(s) available from temp/`);
+}
+
+restoreJobs();
+
 async function handleExport(req, res) {
   let body;
   try {
@@ -294,6 +326,11 @@ async function handleExport(req, res) {
     if (code === 0 && fs.existsSync(job.output)) {
       job.status = 'done';
       job.progress = 100;
+      try {
+        fs.writeFileSync(path.join(jobDir, 'done.json'), JSON.stringify({ finishedAt: Date.now(), encoder }));
+      } catch {
+        /* the download still works for this process; it just will not survive a restart */
+      }
     } else {
       job.status = 'error';
       job.error = stderr.split('\n').filter(Boolean).slice(-6).join('\n') || `ffmpeg exited with ${code}`;
