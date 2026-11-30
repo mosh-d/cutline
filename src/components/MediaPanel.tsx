@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '../lib/editor';
 import { uploadMedia } from '../lib/api';
 import type { MediaItem } from '../types';
@@ -9,6 +9,13 @@ export default function MediaPanel({ onAdd }: { onAdd: (item: MediaItem) => void
   const [error, setError] = useState('');
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // File → Import media (and Ctrl+O) routes through the panel that owns the picker.
+  useEffect(() => {
+    const open = () => inputRef.current?.click();
+    window.addEventListener('cutline:import', open);
+    return () => window.removeEventListener('cutline:import', open);
+  }, []);
 
   async function importFiles(files: FileList | File[]) {
     setError('');

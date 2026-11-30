@@ -4,9 +4,12 @@ import Preview from './components/Preview';
 import Inspector from './components/Inspector';
 import Timeline from './components/Timeline';
 import ExportDialog from './components/ExportDialog';
+import MenuBar from './components/MenuBar';
+import PreferencesDialog from './components/PreferencesDialog';
+import ShortcutsDialog from './components/ShortcutsDialog';
 import { useEditor } from './lib/editor';
 import { addTextClip, deleteSelection, splitAtPlayhead } from './lib/actions';
-import { uid } from './lib/model';
+import { projectDuration, uid } from './lib/model';
 import { useInstallPrompt } from './lib/pwa';
 import type { MediaItem, VideoClip } from './types';
 
@@ -14,9 +17,22 @@ export default function App() {
   const editor = useEditor();
   const { project, media, update, undo, redo, canUndo, canRedo } = editor;
   const [exportOpen, setExportOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [preferencesOpen, setPreferencesOpen] = useState(false);
   const { canInstall, install } = useInstallPrompt();
   const editorRef = useRef(editor);
   editorRef.current = editor;
+
+  function startNewProject() {
+    const api = editorRef.current;
+    if (
+      api.project.clips.length &&
+      !window.confirm('Start a new project? The current timeline is cleared. Imported media stays in the library.')
+    ) {
+      return;
+    }
+    api.newProject();
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -27,6 +43,31 @@ export default function App() {
       if (event.code === 'Space') {
         event.preventDefault();
         window.dispatchEvent(new CustomEvent('cutline:toggle-play'));
+        return;
+      }
+      if (event.key === 'F1') {
+        event.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === ',') {
+        event.preventDefault();
+        setPreferencesOpen(true);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        if (api.project.clips.length) setExportOpen(true);
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+        event.preventDefault();
+        window.dispatchEvent(new CustomEvent('cutline:import'));
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+        event.preventDefault();
+        startNewProject();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
@@ -43,6 +84,20 @@ export default function App() {
       if (event.key.toLowerCase() === 's' && !event.ctrlKey && !event.metaKey) {
         event.preventDefault();
         splitAtPlayhead(api);
+        return;
+      }
+      if (event.key.toLowerCase() === 't' && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        addTextClip(api);
+        return;
+      }
+      if (event.key === 'Home') {
+        event.preventDefault();
+        api.playback.seek(0);
+      }
+      if (event.key === 'End') {
+        event.preventDefault();
+        api.playback.seek(projectDuration(api.project));
       }
     };
     window.addEventListener('keydown', onKey);
@@ -101,6 +156,12 @@ export default function App() {
           </svg>
           <span>Cutline</span>
         </div>
+        <MenuBar
+          onNewProject={startNewProject}
+          onExport={() => setExportOpen(true)}
+          onShortcuts={() => setShortcutsOpen(true)}
+          onPreferences={() => setPreferencesOpen(true)}
+        />
         <input
           className="project-name"
           value={project.name}
@@ -138,6 +199,8 @@ export default function App() {
       />
 
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <PreferencesDialog open={preferencesOpen} onClose={() => setPreferencesOpen(false)} />
       {!project.clips.length && (
         <div className="first-run-note">Import a video on the left, then click it to add it to the timeline.</div>
       )}

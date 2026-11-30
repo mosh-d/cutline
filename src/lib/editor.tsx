@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { MediaItem, Project, Selection } from '../types';
 import { listMedia } from './api';
+import { DEFAULT_PREFERENCES, loadPreferences, savePreferences } from './preferences';
+import type { Preferences } from './preferences';
 
 export class Playback {
   time = 0;
@@ -82,6 +84,9 @@ interface EditorValue {
   playback: Playback;
   zoom: number;
   setZoom: (zoom: number) => void;
+  preferences: Preferences;
+  setPreferences: (patch: Partial<Preferences>) => void;
+  newProject: () => void;
   refreshMedia: () => Promise<void>;
 }
 
@@ -92,6 +97,7 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
   const [zoom, setZoom] = useState(60);
+  const [preferences, setPreferencesState] = useState<Preferences>(() => loadPreferences());
   const [, setHistoryTick] = useState(0);
 
   const projectRef = useRef(project);
@@ -146,6 +152,31 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     setHistoryTick((t) => t + 1);
   }, [commit]);
 
+  const setPreferences = useCallback((patch: Partial<Preferences>) => {
+    setPreferencesState((previous) => {
+      const next = { ...previous, ...patch };
+      savePreferences(next);
+      return next;
+    });
+  }, []);
+
+  /** Replaces the timeline with a blank project using the preferred defaults. */
+  const newProject = useCallback(() => {
+    commit({
+      ...emptyProject(),
+      width: preferences.defaultWidth,
+      height: preferences.defaultHeight,
+      fps: preferences.defaultFps,
+    });
+    past.current = [];
+    future.current = [];
+    setHistoryTick((tick) => tick + 1);
+    setSelection(null);
+    playback.time = 0;
+    playback.playing = false;
+    playback.emit();
+  }, [commit, playback, preferences]);
+
   const refreshMedia = useCallback(async () => {
     const items = await listMedia();
     setMedia(items);
@@ -193,6 +224,9 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     playback,
     zoom,
     setZoom,
+    preferences,
+    setPreferences,
+    newProject,
     refreshMedia,
   };
 

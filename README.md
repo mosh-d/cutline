@@ -12,7 +12,7 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Transitions** — 8: fade, fade to black, slide left/right, wipe left/right, zoom, circle, dissolve. They overlap the tail of one clip with the head of the next and preview exactly as they export.
 - **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
 - **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style.
-- **Audio** — per-clip gain, mixed and delayed to line up with the picture.
+- **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
 - **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes.
 
 ## Requirements
@@ -89,6 +89,24 @@ Node process, so it needs the server running: if the window says **Cutline isn't
 with the Desktop shortcut (or `start.cmd`) and reload.
 
 To remove it: right-click the pinned icon → unpin, and uninstall it from Edge/Chrome's Apps page.
+
+## Menus and shortcuts
+
+The top bar has a normal menu bar. Everything in it also has a key:
+
+| Key | Action |
+|---|---|
+| `Space` | Play / pause |
+| `S` / `T` | Split at playhead / add text |
+| `Del` | Delete selection |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / redo |
+| `Ctrl+N` / `Ctrl+O` / `Ctrl+E` | New project / import media / export |
+| `Ctrl+,` | Preferences |
+| `F1` | The shortcut list |
+
+**Preferences** (`Ctrl+,`) sets the canvas size and frame rate used by new projects, and the preview
+quality cap (1280 / 960 / 720 px). The cap only affects the editing preview — exports always render
+at full project resolution — so it is the knob for a smoother preview on a weaker GPU.
 
 ## Everyday commands
 

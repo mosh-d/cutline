@@ -19,6 +19,11 @@ green, the behaviour was exercised, and docs are true.
   `npm run check` is green. ✅ (verified with curl; the browser's install prompt itself was not
   clicked through — AT-08)
 
+- **P1-11 — A menu bar, shortcuts and preferences.** File/Edit/View/Playback/Help menus, an F1
+  shortcut sheet, and a Preferences dialog for new-project defaults and the preview-quality cap.
+  Done when `npm run check` is green and every menu action has a working accelerator. ✅ (build
+  verified; menu clicks not exercised by an agent — AT-09)
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`

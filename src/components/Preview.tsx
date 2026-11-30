@@ -17,7 +17,7 @@ type ActiveClip = { clip: VideoClip; item: LayoutItem; el: HTMLVideoElement | HT
 
 export default function Preview() {
   const editor = useEditor();
-  const { project, mediaMap, playback, selection, update, pushHistory, setSelection } = editor;
+  const { project, mediaMap, playback, selection, update, pushHistory, setSelection, preferences } = editor;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
@@ -47,7 +47,7 @@ export default function Preview() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const cap = 1280;
+    const cap = preferences.previewCap || 1280;
     const scale = Math.min(1, cap / Math.max(project.width, project.height));
     let width = Math.max(2, Math.round(project.width * scale));
     let height = Math.max(2, Math.round(project.height * scale));
@@ -55,7 +55,7 @@ export default function Preview() {
     if (height % 2) height -= 1;
     canvas.width = width;
     canvas.height = height;
-  }, [project.width, project.height]);
+  }, [project.width, project.height, preferences.previewCap]);
 
   useEffect(() => {
     const unsub = playback.subscribe(() => {
