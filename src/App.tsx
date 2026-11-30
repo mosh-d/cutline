@@ -7,12 +7,14 @@ import ExportDialog from './components/ExportDialog';
 import { useEditor } from './lib/editor';
 import { addTextClip, deleteSelection, splitAtPlayhead } from './lib/actions';
 import { uid } from './lib/model';
+import { useInstallPrompt } from './lib/pwa';
 import type { MediaItem, VideoClip } from './types';
 
 export default function App() {
   const editor = useEditor();
   const { project, media, update, undo, redo, canUndo, canRedo } = editor;
   const [exportOpen, setExportOpen] = useState(false);
+  const { canInstall, install } = useInstallPrompt();
   const editorRef = useRef(editor);
   editorRef.current = editor;
 
@@ -113,6 +115,11 @@ export default function App() {
         <button className="ghost" onClick={redo} disabled={!canRedo} title="Redo (Ctrl+Shift+Z)">
           Redo
         </button>
+        {canInstall && (
+          <button className="ghost" onClick={install} title="Install Cutline as an app window you can pin to the taskbar">
+            Install app
+          </button>
+        )}
         <button className="primary" onClick={() => setExportOpen(true)} disabled={!project.clips.length}>
           Export
         </button>

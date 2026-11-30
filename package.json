@@ -15,7 +15,8 @@
     "launch": "node scripts/launch.mjs",
     "typecheck": "node scripts/typecheck.mjs",
     "check": "node scripts/check.mjs",
-    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1"
+    "shortcut": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "react": "18.3.1",

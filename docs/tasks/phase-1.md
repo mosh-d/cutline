@@ -13,6 +13,11 @@ green, the behaviour was exercised, and docs are true.
 - **P1-03 — Publish to GitHub.** Private repo `mosh-d/cutline`, README with install steps. ✅
 - **P1-04 — Adopt the AI coding kit.** `CLAUDE.md`, `AGENTS.md`, `docs/ai/`, decisions, tasks,
   to-dos, audit. ✅
+- **P1-10 — An installable app shell.** Manifest + icons + service worker, an **Install app** button,
+  and a launcher that opens Chromium `--app` windows (D-12). Done when the production build serves
+  `/manifest.webmanifest` as `application/manifest+json` with 192/512/maskable icons and `sw.js`, and
+  `npm run check` is green. ✅ (verified with curl; the browser's install prompt itself was not
+  clicked through — AT-08)
 
 ## Next, in order
 

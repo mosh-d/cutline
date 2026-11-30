@@ -13,7 +13,8 @@ Every command works from the project folder, in `cmd.exe`, PowerShell or Git Bas
 | `npm run launch` | Build if `dist/` is missing, start, open the browser |
 | `npm run check` | The gate: secret scan, typecheck, build. Must be green |
 | `npm run typecheck` | TypeScript only |
-| `npm run shortcut` | Create/refresh `Cutline.lnk` on the Desktop |
+| `npm run shortcut` | Create/refresh `Cutline.lnk` on the Desktop (with the app icon) |
+| `npm run icons` | Regenerate `public/icons/*.png` and `cutline.ico` from `scripts/make-icons.mjs` |
 
 ## Layout on disk
 
@@ -21,7 +22,12 @@ Every command works from the project folder, in `cmd.exe`, PowerShell or Git Bas
 media/                 imported footage, thumbnails, index.json
 temp/<job-id>/         one folder per export: filters.txt, command.json, output.mp4
 dist/                  production build (git-ignored, rebuilt by npm run build)
+public/                PWA manifest, service worker and icons (copied into dist/ on build)
 ```
+
+`scripts/launch.mjs` opens the editor with `msedge.exe --app=…` (or Chrome) so it gets its own
+window; set `CUTLINE_BROWSER` to a different Chromium executable to override the search. Install the
+editor from the page once (top bar → **Install app**) to pin it to the taskbar.
 
 `media/` and `temp/` are runtime state, not source. Deleting them is safe; it loses imported media
 and finished exports, and the project's clips will show as missing until re-imported.

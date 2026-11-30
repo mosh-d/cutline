@@ -8,3 +8,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </EditorProvider>
 );
+
+// Makes the editor installable as its own window and keeps its assets cached.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}

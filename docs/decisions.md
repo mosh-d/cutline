@@ -86,6 +86,22 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-12 — The app shell is an installed PWA, not Electron
+
+**Decision.** The editor ships a web app manifest, generated icons and a small service worker, and
+`scripts/launch.mjs` opens it with Chromium's `--app=` mode; the owner installs it from the browser
+("Install app") to get a taskbar-pinnable window.
+**Why.** It delivers the asked-for result — its own window and taskbar icon, no tabs or address bar —
+with zero new dependencies and no second copy of the UI to keep in sync. Electron would add a
+~150 MB shell and a native build step for the same window (see D-01).
+**Cost, accepted.** The window is still served by the local Node process, so the pinned app needs the
+server running; the service worker answers a stopped server with a "Cutline isn't running" page that
+points at the Desktop shortcut. PWA install prompts come from the browser, so the shell cannot
+silently install itself.
+**Revisit if** the app must start the server itself, get native menus, or survive a missing browser —
+then a Tauri/Electron shell (or a bundled tray app) becomes the honest option, and the manifest work
+stays reusable.
+
 ## D-11 — The project lives at `Desktop/PROJECTS/Video Editor`
 
 **Decision.** Canonical folder is `C:\Users\WINDOWS\Desktop\PROJECTS\Video Editor`, with the

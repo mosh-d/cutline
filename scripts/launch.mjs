@@ -42,6 +42,30 @@ function openBrowser(url) {
   }
 }
 
+// Chromium's --app mode gives a chromeless window with its own taskbar button,
+// which is what makes the editor feel like an app instead of a browser tab.
+const WINDOWS_BROWSERS = [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+];
+
+function openAppWindow(url) {
+  if (process.platform !== 'win32') {
+    openBrowser(url);
+    return;
+  }
+  const candidates = [process.env.CUTLINE_BROWSER, ...WINDOWS_BROWSERS].filter(Boolean);
+  const browser = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!browser) {
+    say('No Edge or Chrome found; opening your default browser instead.');
+    openBrowser(url);
+    return;
+  }
+  spawn(browser, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
+}
+
 async function waitForHealth(attempts = 80) {
   for (let i = 0; i < attempts; i += 1) {
     if (await healthIsUp()) return true;
@@ -61,7 +85,7 @@ if (!commandExists('ffmpeg', ['-version'])) {
 
 if (await healthIsUp()) {
   say(`Cutline is already running. Opening ${APP_URL}`);
-  openBrowser(APP_URL);
+  openAppWindow(APP_URL);
   process.exit(0);
 }
 
@@ -91,6 +115,6 @@ if (!ready) {
   process.exit(1);
 }
 
-say('Ready. Opening the editor in your browser.');
+say('Ready. Opening the editor window.');
 say('Keep this window open while you edit. Close it (or press Ctrl+C) to stop Cutline.');
-openBrowser(APP_URL);
+openAppWindow(APP_URL);

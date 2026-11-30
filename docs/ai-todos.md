@@ -6,6 +6,7 @@
 - Create a GitHub repo, push, README with install steps → done (P1-03)
 - Move the project to `Desktop/PROJECTS/Video Editor` → done (P1-01)
 - Follow the AI coding kit → done (P1-04)
+- An app shell that can be pinned to the taskbar → done (P1-10, D-12)
 
 ## Handoff
 
@@ -33,7 +34,13 @@ them. Next task: P1-05 (tests for the timeline maths).
   it confuses. Size: S.
 - **AT-07** (2026-11-30) Untested on a machine without `h264_amf`: the `libx264` fallback path is
   implemented but never exercised here. Verify before sharing the repo. Size: S.
+- **AT-08** (2026-11-30) The installable app shell was verified only over HTTP (manifest MIME, icons,
+  `sw.js`, build output); the browser's **Install app** prompt → Start menu → taskbar pin flow was
+  not clicked through by an agent. The owner should install once and confirm the pinned icon opens
+  the editor, and that a stopped server shows the "Cutline isn't running" page. Size: S.
 
 ## Done
 
 - 2026-11-30 — launcher, shortcut, check script, kit adoption, move, GitHub repo.
+- 2026-11-30 — app shell: PWA manifest, generated icons, service worker, `--app` launcher window,
+  shortcut icon, taskbar instructions (P1-10/D-12).

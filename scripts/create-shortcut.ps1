@@ -20,6 +20,11 @@ $Shortcut.TargetPath = $Target
 $Shortcut.WorkingDirectory = $ProjectRoot
 $Shortcut.Description = "Cutline - local video editor"
 $Shortcut.WindowStyle = 1
+
+$Icon = Join-Path $ProjectRoot "public\icons\cutline.ico"
+if (Test-Path $Icon) {
+  $Shortcut.IconLocation = "$Icon,0"
+}
 $Shortcut.Save()
 
 Write-Host "Shortcut created: $LinkPath"

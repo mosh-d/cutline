@@ -71,7 +71,24 @@ After step 4, either double-click **`start.cmd`** in the project folder, or crea
 npm run shortcut
 ```
 
-`start.cmd` / the shortcut will: check Node and ffmpeg, build the app if `dist/` is missing, start the local server, and open the editor in your default browser. Keep the console window open while you edit; close it to stop the server.
+`start.cmd` / the shortcut will: check Node and ffmpeg, build the app if `dist/` is missing, start the local server, and open the editor in its own window (Edge or Chrome app mode — no tabs, no address bar). Keep the console window open while you edit; close it to stop the server.
+
+### Pin it to the taskbar
+
+Cutline installs as a desktop app, so it gets its own taskbar button and icon instead of a browser tab.
+
+1. Start Cutline once (double-click the shortcut).
+2. In the editor's top bar, click **Install app**.
+   No button? In Edge: **⋯ → Apps → Install this site as an app**. In Chrome: **⋮ → Cast, save and
+   share → Install page as app**. (Either way the site must be open, and Edge/Chrome only offers
+   install for `localhost`/`127.0.0.1` pages it trusts.)
+3. The installed **Cutline** app appears in the Start menu. Right-click it → **Pin to taskbar**.
+
+From then on the pinned icon opens Cutline in its own window. The app is still served by the local
+Node process, so it needs the server running: if the window says **Cutline isn't running**, start it
+with the Desktop shortcut (or `start.cmd`) and reload.
+
+To remove it: right-click the pinned icon → unpin, and uninstall it from Edge/Chrome's Apps page.
 
 ## Everyday commands
 
@@ -84,6 +101,7 @@ npm run shortcut
 | `npm run check` | The single green/red gate: secret scan, typecheck, build |
 | `npm run typecheck` | TypeScript only |
 | `npm run shortcut` | Create/refresh the Desktop shortcut |
+| `npm run icons` | Regenerate the app/taskbar icons in `public/icons/` |
 
 Full detail, including how to change the port, is in [`docs/commands.md`](docs/commands.md).
 
@@ -114,6 +132,7 @@ canvas preview        ◀── /media (Range) ── files on disk
 src/            React editor: timeline, canvas preview, inspector, media panel, export dialog
 server/         Local API (Node http, no dependencies) and the ffmpeg filtergraph builder
 shared/         Filter, transition and font catalogs used by both renderers
+public/         App-shell files: PWA manifest, service worker, generated icons
 scripts/        dev, build, check, launcher and shortcut helpers
 docs/           Engineering notes, decisions, commands, tasks
 media/          Imported footage and thumbnails (git-ignored)
@@ -130,6 +149,8 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 | Blank page after `npm start` | `dist/` is missing or stale: `npm run build`, then reload. |
 | GPU encoder not used | The server probes `h264_amf` at startup and silently uses `libx264` when the GPU refuses. `GET /api/health` reports which one is active. |
 | Preview stutters with several clips | The preview is CPU-composited and capped at 1280 px by design; the export is unaffected. See `docs/decisions.md` (D-05). |
+| Pinned app window says "Cutline isn't running" | The window is open but the local server is stopped. Run the Desktop shortcut (or `start.cmd`), then reload the window. |
+| No **Install app** button | The browser did not offer installation. Use the browser menu route in §Pin it to the taskbar; the editor still opens in an app window from the launcher. |
 
 ## Limits, stated plainly
 
