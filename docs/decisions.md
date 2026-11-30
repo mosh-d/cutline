@@ -88,6 +88,21 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-15 — Export targets are short-side sizes, decoupled from the canvas
+
+**Decision.** The export dialog offers Full, 4K, QHD, 1080p and 720p, where the number is the target's
+short side; scale is that over `min(canvas width, height)`, and text sizes scale by the same factor.
+Duplicate targets that equal the canvas are hidden.
+**Why.** "4K" must mean 3840×2160 for landscape *and* 2160×3840 for portrait, and it must work for a
+1080p project without silently re-laying out the timeline. Short-side sizing gives one rule for every
+aspect ratio, and the existing text-scaling factor keeps titles proportional. Bitrate ceiling moved to
+45 Mbps so 4K30 (≈25 Mbps) and 4K60 are not crushed by the old 20 Mbps cap.
+**Cost, accepted.** Upscaling 1080p sources to 4K adds no detail — the dialog states the target, and the
+README says to export 4K when the footage is 4K. 4K also costs GPU time (measured: 2 s of video rendered
+in 4.8 s on the RX 560X).
+**Revisit if** per-target codec settings (HEVC/AV1, 10-bit) or a 4K hardware probe on older GPUs are
+needed.
+
 ## D-14 — The repository is public, without a licence
 
 **Decision.** `github.com/mosh-d/cutline` is public so the editor can be shared by link; no open-source

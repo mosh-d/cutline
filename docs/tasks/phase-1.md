@@ -35,6 +35,11 @@ green, the behaviour was exercised, and docs are true.
   moves and fades. ✅ (2 s 1280×720 export completed; frames at 0.30 s and 1.50 s show the title
   rising and reaching full opacity)
 
+- **P1-14 — Up to 4K exports.** Export targets are now short-side based (Full / 4K / QHD / 1080p /
+  720p, deduplicated against the project size), 4K joins the canvas list, and the bitrate ceiling
+  rises to 45 Mbps. Done when a real 4K render completes and probes at 3840×2160. ✅ (2 s at 4K30 via
+  `h264_amf`: 4.8 s, 3840×2160, yuv420p, ≈22.9 Mbps, 5.7 MB)
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`
@@ -54,5 +59,4 @@ green, the behaviour was exercised, and docs are true.
 
 ## Deliberately out of scope
 
-Multi-user, accounts, cloud sync, a second video track, keyframes, PiP, speed ramps, 4K export
-profiles, mobile.
+Multi-user, accounts, cloud sync, a second video track, keyframes, PiP, speed ramps, 8K, mobile.

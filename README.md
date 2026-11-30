@@ -14,7 +14,7 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style, plus animations: fade in/out and slide up/down/left/right, with a per-layer animation length.
 - **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
 - **Auto-save with persistent history** — every edit is written to the browser ~0.4 s later, together with the undo and redo stacks, so closing the window and reopening it restores the timeline *and* keeps `Ctrl+Z` / `Ctrl+Shift+Z` working. The top bar shows "Saving…" / "Saved 14:32".
-- **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes.
+- **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes. Target resolution is independent of the canvas: Full, **4K**, QHD, 1080p or 720p (sized by the short side, so portrait projects get 2160×3840 at 4K).
 
 ## Requirements
 
@@ -176,6 +176,7 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - One video track; transitions only between adjacent clips on it.
 - One style per text layer; no keyframes, no PiP, no speed ramps.
 - Images default to 5 seconds.
+- 4K is a real export target, not a canvas fiction: if the clips are 1080p the picture is upscaled, so export 4K when the sources are 4K. On this machine a 2-second 4K export took 4.8 s on `h264_amf` (≈23 Mbps, 5.7 MB).
 - Export jobs live in memory: restarting the server forgets them (the MP4 stays in `temp/`).
 - The project and its undo history live in this browser profile (`localStorage`, 50 steps). Another browser or profile starts empty, and clearing site data deletes both. If the ~5 MB quota fills, the project is kept and the history is trimmed first.
 - The preview is not frame-accurate at the cut; the render is.

@@ -7,7 +7,7 @@ type Status = 'idle' | 'running' | 'done' | 'error';
 
 export default function ExportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { project, media } = useEditor();
-  const [scale, setScale] = useState(1);
+  const [target, setTarget] = useState('full');
   const [fps, setFps] = useState(project.fps || 30);
   const [status, setStatus] = useState<Status>('idle');
   const [progress, setProgress] = useState(0);
@@ -29,7 +29,7 @@ export default function ExportDialog({ open, onClose }: { open: boolean; onClose
       setProgress(0);
       setError('');
       setJobId(null);
-      setScale(1);
+      setTarget('full');
       setFps(project.fps || 30);
     } else {
       clearTimer();
@@ -40,8 +40,24 @@ export default function ExportDialog({ open, onClose }: { open: boolean; onClose
 
   if (!open) return null;
 
+  // Targets are short-side sizes, so a portrait project gets 2160×3840 for 4K.
+  const shortSide = Math.min(project.width, project.height);
+  const scale = target === 'full' ? 1 : Number(target) / shortSide;
+  const dimsFor = (side: number) => {
+    const factor = side / shortSide;
+    const width = Math.max(2, Math.round((project.width * factor) / 2) * 2);
+    const height = Math.max(2, Math.round((project.height * factor) / 2) * 2);
+    return `${width}×${height}`;
+  };
   const exportWidth = Math.max(2, Math.round((project.width * scale) / 2) * 2);
   const exportHeight = Math.max(2, Math.round((project.height * scale) / 2) * 2);
+  const targetOptions = [
+    { value: 'full', label: 'Full', dims: `${project.width}×${project.height}` },
+    { value: '2160', label: '4K', dims: dimsFor(2160) },
+    { value: '1440', label: 'QHD', dims: dimsFor(1440) },
+    { value: '1080', label: '1080p', dims: dimsFor(1080) },
+    { value: '720', label: '720p', dims: dimsFor(720) },
+  ].filter((option, index, all) => all.findIndex((other) => other.dims === option.dims) === index);
 
   const runExport = async () => {
     setStatus('running');
@@ -97,10 +113,12 @@ export default function ExportDialog({ open, onClose }: { open: boolean; onClose
           <div className="two-col">
             <label className="field">
               <span>Resolution</span>
-              <select value={scale} onChange={(event) => setScale(Number(event.target.value))} disabled={status === 'running'}>
-                <option value={1}>Full — {project.width}×{project.height}</option>
-                <option value={0.75}>75% — {Math.round((project.width * 0.75) / 2) * 2}×{Math.round((project.height * 0.75) / 2) * 2}</option>
-                <option value={0.5}>50% — {Math.round((project.width * 0.5) / 2) * 2}×{Math.round((project.height * 0.5) / 2) * 2}</option>
+              <select value={target} onChange={(event) => setTarget(event.target.value)} disabled={status === 'running'}>
+                {targetOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label} — {option.dims}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field">

@@ -38,7 +38,8 @@ export function computeLayout(clips) {
 
 export function encoderArgs(encoder, width, height, fps) {
   const pixels = width * height * fps;
-  const kbps = Math.max(2500, Math.min(20000, Math.round((pixels * 0.1) / 1000)));
+  // 1080p30 ≈ 6 Mbps, 4K30 ≈ 25 Mbps, 4K60 capped at 45 Mbps.
+  const kbps = Math.max(2500, Math.min(45000, Math.round((pixels * 0.1) / 1000)));
   if (encoder === 'h264_amf') {
     return [
       '-c:v', 'h264_amf',
