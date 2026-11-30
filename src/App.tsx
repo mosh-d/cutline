@@ -15,7 +15,7 @@ import type { MediaItem, VideoClip } from './types';
 
 export default function App() {
   const editor = useEditor();
-  const { project, media, update, undo, redo, canUndo, canRedo } = editor;
+  const { project, media, update, undo, redo, canUndo, canRedo, saving, savedAt } = editor;
   const [exportOpen, setExportOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
@@ -169,6 +169,16 @@ export default function App() {
           spellCheck={false}
         />
         <div className="spacer" />
+        <span
+          className={`chip subtle save-chip ${saving ? 'busy' : ''}`}
+          title="Auto-save stores the project and its undo history in this browser"
+        >
+          {saving
+            ? 'Saving…'
+            : savedAt
+              ? `Saved ${new Date(savedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+              : 'Autosave on'}
+        </span>
         <span className="chip subtle">{media.length} media</span>
         <button className="ghost" onClick={undo} disabled={!canUndo} title="Undo (Ctrl+Z)">
           Undo

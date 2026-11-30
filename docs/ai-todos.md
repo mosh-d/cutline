@@ -8,6 +8,7 @@
 - Follow the AI coding kit → done (P1-04)
 - An app shell that can be pinned to the taskbar → done (P1-10, D-12)
 - A top bar with the usual menus (files, export, shortcuts, preferences) → done (P1-11)
+- Auto-save and undo/redo that survive closing the app → done (P1-12, D-13)
 
 ## Handoff
 
@@ -50,3 +51,5 @@ them. Next task: P1-05 (tests for the timeline maths).
   shortcut icon, taskbar instructions (P1-10/D-12).
 - 2026-11-30 — menu bar, F1 shortcut sheet, preferences (new-project defaults, preview cap),
   accelerators for new/import/export/preferences/text/home/end (P1-11).
+- 2026-11-30 — auto-save now persists the undo/redo stacks in the same session document; verified
+  through a real reload in the browser (P1-12/D-13).

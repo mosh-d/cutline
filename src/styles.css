@@ -208,6 +208,14 @@ textarea {
   background: rgba(255, 255, 255, 0.03);
 }
 
+.chip.save-chip {
+  color: #9db0d4;
+}
+
+.chip.save-chip.busy {
+  color: #cbd7ef;
+}
+
 button.primary,
 a.primary {
   background: linear-gradient(180deg, #5b98ff, #3f7ef0);

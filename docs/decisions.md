@@ -86,6 +86,19 @@ directly produced no visible filter.
 **Why.** Personal tool, no licence granted, and the history is more useful than publicity. Make it
 public only if it is meant to be shared.
 
+## D-13 — Project and undo history share one `localStorage` document
+
+**Decision.** `cutline.editor.v1` stores `{ project, past, future }`, written on a 400 ms debounce and
+flushed on `pagehide`/hidden. It replaces the project-only `cutline.project.v1`, which is read once for
+migration.
+**Why.** Undo is part of the document a person is editing; persisting the project alone meant a
+reopened window could not undo what it had just done. One key keeps the three states atomic — no
+window where the project is newer than its history — and the old key still opens existing work.
+**Cost, accepted.** `localStorage` is per profile and capped around 5 MB, so history is 50 steps and a
+full quota drops the history before the project. Media never goes here (D-08).
+**Revisit if** history must survive across profiles or grow beyond 50 steps: move the session to the
+local API (`media/` sibling JSON file or SQLite) and keep `localStorage` as a cache.
+
 ## D-12 — The app shell is an installed PWA, not Electron
 
 **Decision.** The editor ships a web app manifest, generated icons and a small service worker, and

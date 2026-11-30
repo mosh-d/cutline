@@ -24,6 +24,11 @@ green, the behaviour was exercised, and docs are true.
   Done when `npm run check` is green and every menu action has a working accelerator. ✅ (build
   verified; menu clicks not exercised by an agent — AT-09)
 
+- **P1-12 — Auto-save and persistent undo/redo.** The project, `past` and `future` are stored as one
+  session document, debounce-saved and flushed on page hide, with a save indicator in the top bar.
+  Done when an edit survives a reload with Undo still enabled. ✅ (exercised in the running app:
+  edit → saved (past 1) → reload → undo removed it → redo restored it)
+
 ## Next, in order
 
 - **P1-05 — Test the editor's core maths.** Add `node --test` unit tests for `src/lib/model.ts`

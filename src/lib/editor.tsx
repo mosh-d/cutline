@@ -43,29 +43,87 @@ export function emptyProject(): Project {
   };
 }
 
-const STORAGE_KEY = 'cutline.project.v1';
+// One session document holds the project *and* its undo/redo stacks, so closing
+// the window does not throw the history away.
+const SESSION_KEY = 'cutline.editor.v1';
+const LEGACY_KEY = 'cutline.project.v1';
+const HISTORY_LIMIT = 50;
 
-function loadProject(): Project {
+function normalizeProject(value: unknown): Project {
+  const parsed = value as Partial<Project> | null;
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.clips)) return emptyProject();
+  return {
+    ...emptyProject(),
+    ...parsed,
+    clips: parsed.clips.map((c) => ({
+      ...c,
+      speed: typeof c.speed === 'number' ? c.speed : 1,
+      volume: typeof c.volume === 'number' ? c.volume : 1,
+      filter: c.filter || 'none',
+      filterIntensity: typeof c.filterIntensity === 'number' ? c.filterIntensity : 1,
+      transition: c.transition || { kind: 'none', duration: 0.5 },
+    })),
+    texts: Array.isArray(parsed.texts) ? parsed.texts : [],
+    audio: Array.isArray(parsed.audio) ? parsed.audio : [],
+  };
+}
+
+function readHistory(value: unknown): Project[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-HISTORY_LIMIT).map(normalizeProject);
+}
+
+interface Session {
+  project: Project;
+  past: Project[];
+  future: Project[];
+  savedAt: number | null;
+}
+
+function loadSession(): Session {
+  const fallback: Session = { project: emptyProject(), past: [], future: [], savedAt: null };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return emptyProject();
-    const parsed = JSON.parse(raw) as Project;
-    if (!parsed || !Array.isArray(parsed.clips)) return emptyProject();
-    return {
-      ...emptyProject(),
-      ...parsed,
-      clips: parsed.clips.map((c) => ({
-        ...c,
-        speed: typeof c.speed === 'number' ? c.speed : 1,
-        volume: typeof c.volume === 'number' ? c.volume : 1,
-        filter: c.filter || 'none',
-        filterIntensity: typeof c.filterIntensity === 'number' ? c.filterIntensity : 1,
-      })),
-      texts: parsed.texts || [],
-      audio: parsed.audio || [],
-    };
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<Session> | null;
+      if (parsed?.project) {
+        return {
+          project: normalizeProject(parsed.project),
+          past: readHistory(parsed.past),
+          future: readHistory(parsed.future),
+          savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : null,
+        };
+      }
+    }
+    // Projects saved before history was persisted still open normally.
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy) {
+      return { ...fallback, project: normalizeProject(JSON.parse(legacy)) };
+    }
   } catch {
-    return emptyProject();
+    return fallback;
+  }
+  return fallback;
+}
+
+/** Writes the project plus both history stacks; returns the save time, or null if storage refused. */
+function persistSession(project: Project, past: Project[], future: Project[]): number | null {
+  const write = (pastList: Project[], futureList: Project[]) => {
+    localStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ version: 1, savedAt: Date.now(), project, past: pastList, future: futureList })
+    );
+    return Date.now();
+  };
+  try {
+    return write(past.slice(-HISTORY_LIMIT), future.slice(0, HISTORY_LIMIT));
+  } catch {
+    // Usually the 5 MB origin quota: keep the project, drop the history rather than lose both.
+    try {
+      return write([], []);
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -87,24 +145,29 @@ interface EditorValue {
   preferences: Preferences;
   setPreferences: (patch: Partial<Preferences>) => void;
   newProject: () => void;
+  saving: boolean;
+  savedAt: number | null;
   refreshMedia: () => Promise<void>;
 }
 
 const EditorContext = createContext<EditorValue | null>(null);
 
 export function EditorProvider({ children }: { children: React.ReactNode }) {
-  const [project, setProject] = useState<Project>(() => loadProject());
+  const [session] = useState<Session>(loadSession);
+  const [project, setProject] = useState<Project>(session.project);
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [selection, setSelection] = useState<Selection>(null);
   const [zoom, setZoom] = useState(60);
   const [preferences, setPreferencesState] = useState<Preferences>(() => loadPreferences());
-  const [, setHistoryTick] = useState(0);
+  const [historyTick, setHistoryTick] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(session.savedAt);
 
   const projectRef = useRef(project);
   projectRef.current = project;
 
-  const past = useRef<Project[]>([]);
-  const future = useRef<Project[]>([]);
+  const past = useRef<Project[]>(session.past);
+  const future = useRef<Project[]>(session.future);
 
   const playbackRef = useRef<Playback | null>(null);
   if (!playbackRef.current) playbackRef.current = new Playback();
@@ -196,16 +259,32 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     refreshMedia().catch(() => {});
   }, [refreshMedia]);
 
+  // Debounced auto-save: the project and both history stacks go out together.
   useEffect(() => {
+    setSaving(true);
     const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-      } catch {
-        /* quota */
-      }
+      const at = persistSession(project, past.current, future.current);
+      setSaving(false);
+      if (at) setSavedAt(at);
     }, 400);
     return () => clearTimeout(timer);
-  }, [project]);
+  }, [project, historyTick]);
+
+  // Never lose the last edit to a closed tab: flush synchronously when the page goes away.
+  useEffect(() => {
+    const flush = () => {
+      persistSession(projectRef.current, past.current, future.current);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   const mediaMap = useMemo(() => new Map(media.map((m) => [m.id, m])), [media]);
 
@@ -227,6 +306,8 @@ export function EditorProvider({ children }: { children: React.ReactNode }) {
     preferences,
     setPreferences,
     newProject,
+    saving,
+    savedAt,
     refreshMedia,
   };
 

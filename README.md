@@ -13,6 +13,7 @@ Everything runs on your machine. There is no account, no cloud, no upload and no
 - **Filters** — 8 looks: warm, cool, monochrome, noir, vivid, film, dream, faded.
 - **Text** — multi-line titles, boxed or plain, position and drag on the canvas, per-layer style.
 - **Menus** — File (new project, import, export), Edit (undo/redo, split, delete, add text, preferences), View (timeline zoom), Playback, and Help → keyboard shortcuts (**F1**).
+- **Auto-save with persistent history** — every edit is written to the browser ~0.4 s later, together with the undo and redo stacks, so closing the window and reopening it restores the timeline *and* keeps `Ctrl+Z` / `Ctrl+Shift+Z` working. The top bar shows "Saving…" / "Saved 14:32".
 - **Export** — H.264 MP4 through `h264_amf` (AMD GPU) with automatic `libx264` fallback, progress in the app, download when it finishes.
 
 ## Requirements
@@ -176,6 +177,7 @@ temp/           Per-export scratch folders and rendered MP4s (git-ignored)
 - One style per text layer; no keyframes, no PiP, no speed ramps.
 - Images default to 5 seconds.
 - Export jobs live in memory: restarting the server forgets them (the MP4 stays in `temp/`).
+- The project and its undo history live in this browser profile (`localStorage`, 50 steps). Another browser or profile starts empty, and clearing site data deletes both. If the ~5 MB quota fills, the project is kept and the history is trimmed first.
 - The preview is not frame-accurate at the cut; the render is.
 
 ## Docs
